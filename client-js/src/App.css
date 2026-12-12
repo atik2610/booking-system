@@ -1,0 +1,45 @@
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #f1f5f9;
+}
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.card {
+  background: white;
+  padding: 40px;
+  border-radius: 12px;
+  text-align: center;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+}
+
+.card h1 {
+  color: #1e293b;
+  margin-bottom: 12px;
+}
+
+.card p {
+  color: #64748b;
+  margin-bottom: 20px;
+}
+
+.card h2 {
+  color: #16a34a;
+  font-size: 22px;
+}
+
+.error {
+  color: red !important;
+}
