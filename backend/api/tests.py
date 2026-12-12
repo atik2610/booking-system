@@ -15,3 +15,112 @@ class HelloAPITest(TestCase):
             response.json(),
             {"message": "Hello from Django!"}
         )
+
+
+from django.test import TestCase
+from django.contrib.auth.models import User
+from rest_framework.test import APITestCase
+from rest_framework import status
+
+
+class RegisterAPITest(APITestCase):
+
+    register_url = '/api/auth/register/'
+
+    def test_register_user_successfully(self):
+        data = {
+            'username': 'atik',
+            'email': 'atik@example.com',
+            'password': 'StrongPass123!'
+        }
+
+        response = self.client.post(
+            self.register_url,
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(User.objects.count(), 1)
+
+        user = User.objects.get(username='atik')
+
+        self.assertEqual(user.email, 'atik@example.com')
+        self.assertTrue(user.check_password('StrongPass123!'))
+
+        # Password must never be returned in the response.
+        self.assertNotIn('password', response.data)
+
+    def test_register_duplicate_username(self):
+        User.objects.create_user(
+            username='atik',
+            email='old@example.com',
+            password='StrongPass123!'
+        )
+
+        data = {
+            'username': 'atik',
+            'email': 'new@example.com',
+            'password': 'StrongPass123!'
+        }
+
+        response = self.client.post(
+            self.register_url,
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(User.objects.count(), 1)
+
+    def test_register_duplicate_email(self):
+        User.objects.create_user(
+            username='existing',
+            email='atik@example.com',
+            password='StrongPass123!'
+        )
+
+        data = {
+            'username': 'newuser',
+            'email': 'atik@example.com',
+            'password': 'StrongPass123!'
+        }
+
+        response = self.client.post(
+            self.register_url,
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(User.objects.count(), 1)
+
+    def test_register_without_required_fields(self):
+        data = {
+            'username': 'atik'
+        }
+
+        response = self.client.post(
+            self.register_url,
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(User.objects.count(), 0)
+
+    def test_register_with_short_password(self):
+        data = {
+            'username': 'atik',
+            'email': 'atik@example.com',
+            'password': '123'
+        }
+
+        response = self.client.post(
+            self.register_url,
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(User.objects.count(), 0)
