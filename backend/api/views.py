@@ -50,7 +50,29 @@ from rest_framework import generics
 from rest_framework.permissions import IsAdminUser
 from .serializers import EventCreateSerializer
 
-class EventCreateView(generics.CreateAPIView):
+from rest_framework import generics
+from rest_framework.permissions import IsAuthenticated, IsAdminUser
+from django.utils import timezone
+from .models import Event
+from .serializers import EventCreateSerializer, EventListSerializer
+
+
+class EventListCreateView(generics.ListCreateAPIView):
     queryset = Event.objects.all()
-    serializer_class = EventCreateSerializer
-    permission_classes = [IsAdminUser]
+
+    def get_queryset(self):
+        return Event.objects.filter(
+            date_time__gt=timezone.now()
+        ).order_by('date_time')
+
+    def get_serializer_class(self):
+        if self.request.method == 'POST':
+            return EventCreateSerializer
+
+        return EventListSerializer
+
+    def get_permissions(self):
+        if self.request.method == 'POST':
+            return [IsAdminUser()]
+
+        return [IsAuthenticated()]

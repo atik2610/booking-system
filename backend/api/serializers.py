@@ -65,3 +65,21 @@ class EventCreateSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         validated_data['available_seats'] = validated_data['total_seats']
         return Event.objects.create(**validated_data)
+
+
+class EventListSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Event
+        fields = [
+            'id',
+            'event_code',
+            'name',
+            'venue',
+            'category',
+            'date_time',
+            'ticket_price',
+            'total_seats',
+            'available_seats',
+            'created_at',
+            'updated_at',
+        ]
