@@ -3,4 +3,5 @@ from . import views
 
 urlpatterns = [
     path('hello/', views.hello, name='hello'),
+    path('auth/register/', views.RegisterView.as_view(), name='register'),
 ]
