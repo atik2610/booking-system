@@ -348,3 +348,101 @@ class EventCreateAPITest(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(Event.objects.count(), 0)
+
+from django.utils import timezone
+from datetime import timedelta
+
+class EventListAPITest(APITestCase):
+    event_url = '/api/events/'
+
+    def setUp(self):
+        self.customer = User.objects.create_user(
+            username='customer',
+            password='CustomerPass123!'
+        )
+
+        self.admin = User.objects.create_user(
+            username='admin',
+            password='AdminPass123!',
+            is_staff=True
+        )
+
+        self.upcoming_event = Event.objects.create(
+            event_code='EVT101',
+            name='Python Conference',
+            venue='Ahmedabad',
+            category='conference',
+            date_time=timezone.now() + timedelta(days=10),
+            ticket_price='1000.00',
+            total_seats=500,
+            available_seats=500
+        )
+
+        self.past_event = Event.objects.create(
+            event_code='EVT102',
+            name='Old Music Concert',
+            venue='Surat',
+            category='concert',
+            date_time=timezone.now() - timedelta(days=5),
+            ticket_price='500.00',
+            total_seats=200,
+            available_seats=100
+        )
+
+    def test_authenticated_customer_can_view_upcoming_events(self):
+        self.client.force_authenticate(user=self.customer)
+
+        response = self.client.get(self.event_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]['event_code'], 'EVT101')
+
+    def test_past_events_are_not_returned(self):
+        self.client.force_authenticate(user=self.customer)
+
+        response = self.client.get(self.event_url)
+
+        event_codes = [
+            event['event_code'] for event in response.data
+        ]
+
+        self.assertNotIn('EVT102', event_codes)
+
+    def test_events_are_ordered_by_date_time(self):
+        later_event = Event.objects.create(
+            event_code='EVT103',
+            name='Later Conference',
+            venue='Vadodara',
+            category='conference',
+            date_time=timezone.now() + timedelta(days=20),
+            ticket_price='1500.00',
+            total_seats=300,
+            available_seats=300
+        )
+
+        self.client.force_authenticate(user=self.customer)
+
+        response = self.client.get(self.event_url)
+
+        event_codes = [
+            event['event_code'] for event in response.data
+        ]
+
+        self.assertEqual(event_codes, ['EVT101', 'EVT103'])
+
+    def test_admin_can_view_upcoming_events(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.get(self.event_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+
+    def test_unauthenticated_user_cannot_view_events(self):
+        response = self.client.get(self.event_url)
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_401_UNAUTHORIZED
+        )
