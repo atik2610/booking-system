@@ -1,7 +1,7 @@
 
 import { useState } from "react";
 import { loginUser } from "../services/authService";
-import CreateEvent from "./CreateEvent";
+import EventDashboard from "./EventDashboard";
 
 function Login() {
   const [formData, setFormData] = useState({
@@ -10,7 +10,6 @@ function Login() {
   });
 
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
@@ -26,21 +25,13 @@ function Login() {
   const handleLogout = () => {
     localStorage.removeItem("accessToken");
     localStorage.removeItem("refreshToken");
-
     setIsLoggedIn(false);
     setError("");
-    setSuccess("");
-    setFormData({
-      username: "",
-      password: "",
-    });
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
     setError("");
-    setSuccess("");
 
     if (!formData.username.trim() || !formData.password) {
       setError("Please enter both username and password.");
@@ -55,11 +46,8 @@ function Login() {
         password: formData.password,
       });
 
-      // Store JWT tokens for authenticated API requests.
       localStorage.setItem("accessToken", data.access);
       localStorage.setItem("refreshToken", data.refresh);
-
-      setSuccess("Login successful!");
 
       setFormData({
         username: "",
@@ -78,9 +66,8 @@ function Login() {
     }
   };
 
-  // Show event creation page after successful login.
   if (isLoggedIn) {
-    return <CreateEvent onLogout={handleLogout} />;
+    return <EventDashboard onLogout={handleLogout} />;
   }
 
   return (
@@ -95,7 +82,6 @@ function Login() {
         <form onSubmit={handleSubmit}>
           <div className="login-form-group">
             <label htmlFor="username">Username</label>
-
             <input
               type="text"
               id="username"
@@ -110,7 +96,6 @@ function Login() {
 
           <div className="login-form-group">
             <label htmlFor="password">Password</label>
-
             <input
               type="password"
               id="password"
@@ -124,15 +109,7 @@ function Login() {
           </div>
 
           {error && (
-            <div className="login-error">
-              {error}
-            </div>
-          )}
-
-          {success && (
-            <div className="login-success">
-              {success}
-            </div>
+            <div className="login-error">{error}</div>
           )}
 
           <button

@@ -24,3 +24,25 @@ export const createEvent = async (eventData) => {
 
   return data;
 };
+
+export const getUpcomingEvents = async () => {
+  const accessToken = localStorage.getItem("accessToken");
+
+  const response = await fetch(`${API_URL}/events/`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw {
+      status: response.status,
+      data,
+    };
+  }
+
+  return data;
+};
