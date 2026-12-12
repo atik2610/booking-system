@@ -248,3 +248,103 @@ class LoginAPITest(APITestCase):
             response.status_code,
             status.HTTP_401_UNAUTHORIZED
         )
+
+from .models import Event
+
+class EventCreateAPITest(APITestCase):
+    event_url = '/api/events/'
+
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username='admin',
+            password='AdminPass123!',
+            is_staff=True
+        )
+
+        self.customer = User.objects.create_user(
+            username='customer',
+            password='CustomerPass123!'
+        )
+
+        self.event_data = {
+            'event_code': 'EVT001',
+            'name': 'Tech Conference 2027',
+            'venue': 'Ahmedabad Convention Centre',
+            'category': 'conference',
+            'date_time': '2027-06-15T10:00:00Z',
+            'ticket_price': '1500.00',
+            'total_seats': 500
+        }
+
+    def test_admin_can_create_event(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.post(
+            self.event_url,
+            self.event_data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Event.objects.count(), 1)
+
+        event = Event.objects.get(event_code='EVT001')
+
+        self.assertEqual(event.name, 'Tech Conference 2027')
+        self.assertEqual(event.total_seats, 500)
+        self.assertEqual(event.available_seats, 500)
+
+    def test_customer_cannot_create_event(self):
+        self.client.force_authenticate(user=self.customer)
+
+        response = self.client.post(
+            self.event_url,
+            self.event_data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(Event.objects.count(), 0)
+
+    def test_unauthenticated_user_cannot_create_event(self):
+        response = self.client.post(
+            self.event_url,
+            self.event_data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(Event.objects.count(), 0)
+
+    def test_event_with_duplicate_event_code_cannot_be_created(self):
+        Event.objects.create(
+            **self.event_data,
+            available_seats=500
+        )
+
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.post(
+            self.event_url,
+            self.event_data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Event.objects.count(), 1)
+
+    def test_event_with_invalid_data_cannot_be_created(self):
+        self.client.force_authenticate(user=self.admin)
+
+        invalid_data = self.event_data.copy()
+        invalid_data['name'] = ''
+        invalid_data['total_seats'] = 0
+
+        response = self.client.post(
+            self.event_url,
+            invalid_data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Event.objects.count(), 0)
