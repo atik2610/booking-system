@@ -1,3 +1,4 @@
 just give basic command to setup a basic working project,where we have one api returning hello,we test it and show it on react frontend.give basic command for setup and code.we will use normal css only
 
 lets create db in models.py something like that
+
