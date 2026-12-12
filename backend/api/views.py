@@ -44,4 +44,13 @@ class RegisterView(APIView):
             serializer.errors,
             status=status.HTTP_400_BAD_REQUEST
         )
+    
+from .models import Event
+from rest_framework import generics
+from rest_framework.permissions import IsAdminUser
+from .serializers import EventCreateSerializer
 
+class EventCreateView(generics.CreateAPIView):
+    queryset = Event.objects.all()
+    serializer_class = EventCreateSerializer
+    permission_classes = [IsAdminUser]
