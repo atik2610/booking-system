@@ -76,3 +76,116 @@ class EventListCreateView(generics.ListCreateAPIView):
             return [IsAdminUser()]
 
         return [IsAuthenticated()]
+
+from decimal import Decimal, InvalidOperation
+from django.utils.dateparse import parse_date
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from .serializers import EventListSerializer
+
+
+class EventSearchView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        events = Event.objects.filter(
+            date_time__gt=timezone.now()
+        )
+
+        # Search by event name
+        name = request.query_params.get('name')
+        if name:
+            events = events.filter(name__icontains=name.strip())
+
+        # Search by venue
+        venue = request.query_params.get('venue')
+        if venue:
+            events = events.filter(venue__icontains=venue.strip())
+
+        # Filter by category
+        category = request.query_params.get('category')
+        if category:
+            events = events.filter(category__iexact=category.strip())
+
+        # Filter by start date
+        start_date = request.query_params.get('start_date')
+        if start_date:
+            parsed_start_date = parse_date(start_date)
+
+            if parsed_start_date is None:
+                return Response(
+                    {'start_date': 'Enter a valid date in YYYY-MM-DD format.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            events = events.filter(
+                date_time__date__gte=parsed_start_date
+            )
+
+        # Filter by end date
+        end_date = request.query_params.get('end_date')
+        if end_date:
+            parsed_end_date = parse_date(end_date)
+
+            if parsed_end_date is None:
+                return Response(
+                    {'end_date': 'Enter a valid date in YYYY-MM-DD format.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            events = events.filter(
+                date_time__date__lte=parsed_end_date
+            )
+
+        # Validate date range
+        if start_date and end_date:
+            if parsed_start_date > parsed_end_date:
+                return Response(
+                    {'date_range': 'Start date cannot be after end date.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+        # Filter by minimum price
+        min_price = request.query_params.get('min_price')
+        if min_price:
+            try:
+                min_price = Decimal(min_price)
+                if not min_price.is_finite() or min_price < 0:
+                    raise InvalidOperation
+            except (InvalidOperation, ValueError):
+                return Response(
+                    {'min_price': 'Enter a valid non-negative price.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            events = events.filter(ticket_price__gte=min_price)
+
+        # Filter by maximum price
+        max_price = request.query_params.get('max_price')
+        if max_price:
+            try:
+                max_price = Decimal(max_price)
+                if not max_price.is_finite() or max_price < 0:
+                    raise InvalidOperation
+            except (InvalidOperation, ValueError):
+                return Response(
+                    {'max_price': 'Enter a valid non-negative price.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            events = events.filter(ticket_price__lte=max_price)
+
+        # Validate price range
+        if min_price is not None and max_price is not None:
+            if min_price > max_price:
+                return Response(
+                    {'price_range': 'Minimum price cannot exceed maximum price.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+        events = events.order_by('date_time')
+
+        serializer = EventListSerializer(events, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
