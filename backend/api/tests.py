@@ -446,3 +446,177 @@ class EventListAPITest(APITestCase):
             response.status_code,
             status.HTTP_401_UNAUTHORIZED
         )
+
+
+class EventSearchAPITest(APITestCase):
+    search_url = '/api/events/search/'
+
+    def setUp(self):
+        self.customer = User.objects.create_user(
+            username='customer',
+            password='CustomerPass123!'
+        )
+
+        today = timezone.now()
+
+        self.event1 = Event.objects.create(
+            event_code='EVT201',
+            name='Python Developer Conference',
+            venue='Ahmedabad Convention Centre',
+            category='conference',
+            date_time=today + timedelta(days=10),
+            ticket_price='1000.00',
+            total_seats=500,
+            available_seats=500
+        )
+
+        self.event2 = Event.objects.create(
+            event_code='EVT202',
+            name='Rock Music Festival',
+            venue='Surat Stadium',
+            category='concert',
+            date_time=today + timedelta(days=20),
+            ticket_price='2000.00',
+            total_seats=1000,
+            available_seats=800
+        )
+
+        self.event3 = Event.objects.create(
+            event_code='EVT203',
+            name='Python Workshop',
+            venue='Ahmedabad University',
+            category='conference',
+            date_time=today + timedelta(days=30),
+            ticket_price='500.00',
+            total_seats=100,
+            available_seats=90
+        )
+
+        self.past_event = Event.objects.create(
+            event_code='EVT204',
+            name='Python Old Conference',
+            venue='Ahmedabad',
+            category='conference',
+            date_time=today - timedelta(days=5),
+            ticket_price='800.00',
+            total_seats=200,
+            available_seats=0
+        )
+
+        self.client.force_authenticate(user=self.customer)
+
+    def get_event_codes(self, response):
+        return [event['event_code'] for event in response.data]
+
+    def test_search_events_by_name(self):
+        response = self.client.get(
+            self.search_url,
+            {'name': 'python'}
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.get_event_codes(response),
+            ['EVT201', 'EVT203']
+        )
+
+    def test_search_events_by_venue(self):
+        response = self.client.get(
+            self.search_url,
+            {'venue': 'stadium'}
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.get_event_codes(response),
+            ['EVT202']
+        )
+
+    def test_search_events_by_category(self):
+        response = self.client.get(
+            self.search_url,
+            {'category': 'concert'}
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.get_event_codes(response),
+            ['EVT202']
+        )
+
+    def test_search_events_by_date_range(self):
+        start_date = (
+            timezone.localdate() + timedelta(days=5)
+        ).isoformat()
+
+        end_date = (
+            timezone.localdate() + timedelta(days=25)
+        ).isoformat()
+
+        response = self.client.get(
+            self.search_url,
+            {
+                'start_date': start_date,
+                'end_date': end_date
+            }
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.get_event_codes(response),
+            ['EVT201', 'EVT202']
+        )
+
+    def test_search_events_by_price_range(self):
+        response = self.client.get(
+            self.search_url,
+            {
+                'min_price': '500',
+                'max_price': '1500'
+            }
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.get_event_codes(response),
+            ['EVT201', 'EVT203']
+        )
+
+    def test_search_events_with_multiple_filters(self):
+        response = self.client.get(
+            self.search_url,
+            {
+                'name': 'python',
+                'venue': 'ahmedabad',
+                'category': 'conference',
+                'min_price': '400',
+                'max_price': '1200'
+            }
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.get_event_codes(response),
+            ['EVT201', 'EVT203']
+        )
+
+    def test_past_events_are_not_returned(self):
+        response = self.client.get(
+            self.search_url,
+            {'name': 'python'}
+        )
+
+        self.assertNotIn(
+            'EVT204',
+            self.get_event_codes(response)
+        )
+
+    def test_unauthenticated_user_cannot_search_events(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.get(self.search_url)
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_401_UNAUTHORIZED
+        )
