@@ -46,3 +46,33 @@ export const getUpcomingEvents = async () => {
 
   return data;
 };
+
+export const searchEvents = async (filters) => {
+  const accessToken = localStorage.getItem("accessToken");
+
+  const params = new URLSearchParams();
+
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== "" && value !== null && value !== undefined) {
+      params.append(key, value);
+    }
+  });
+
+  const response = await fetch(
+    `${API_URL}/events/search/?${params.toString()}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw { status: response.status, data };
+  }
+
+  return data;
+};

@@ -1,11 +1,24 @@
 
 import { useEffect, useState } from "react";
-import { getUpcomingEvents } from "../services/eventService";
+import {
+  getUpcomingEvents,
+  searchEvents,
+} from "../services/eventService";
 
 function EventDashboard({ onLogout, onCreateEvent }) {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const [filters, setFilters] = useState({
+    name: "",
+    venue: "",
+    category: "",
+    start_date: "",
+    end_date: "",
+    min_price: "",
+    max_price: "",
+  });
 
   const fetchEvents = async () => {
     try {
@@ -28,6 +41,49 @@ function EventDashboard({ onLogout, onCreateEvent }) {
   useEffect(() => {
     fetchEvents();
   }, []);
+
+  const handleFilterChange = (e) => {
+    const { name, value } = e.target;
+
+    setFilters((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const handleSearch = async (e) => {
+    e.preventDefault();
+
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await searchEvents(filters);
+      setEvents(data);
+    } catch (err) {
+      if (err.status === 401) {
+        setError("Your session has expired. Please log in again.");
+      } else {
+        setError("Unable to search events. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReset = async () => {
+    setFilters({
+      name: "",
+      venue: "",
+      category: "",
+      start_date: "",
+      end_date: "",
+      min_price: "",
+      max_price: "",
+    });
+
+    await fetchEvents();
+  };
 
   const formatDate = (dateTime) => {
     return new Date(dateTime).toLocaleString("en-IN", {
@@ -69,6 +125,106 @@ function EventDashboard({ onLogout, onCreateEvent }) {
           <p>Explore events and find something interesting.</p>
         </div>
 
+        {/* Event Search */}
+        <section className="search-section">
+          <h2>Search Events</h2>
+
+          <form onSubmit={handleSearch}>
+            <div className="search-grid">
+              <input
+                type="text"
+                name="name"
+                placeholder="Search by event name"
+                value={filters.name}
+                onChange={handleFilterChange}
+              />
+
+              <input
+                type="text"
+                name="venue"
+                placeholder="Search by venue"
+                value={filters.venue}
+                onChange={handleFilterChange}
+              />
+
+              <select
+                name="category"
+                value={filters.category}
+                onChange={handleFilterChange}
+              >
+                <option value="">All Categories</option>
+                <option value="concert">Concert</option>
+                <option value="conference">Conference</option>
+                <option value="sports">Sports</option>
+                <option value="theatre">Theatre</option>
+                <option value="other">Other</option>
+              </select>
+
+              <div>
+                <label htmlFor="start_date">Start Date</label>
+                <input
+                  id="start_date"
+                  type="date"
+                  name="start_date"
+                  value={filters.start_date}
+                  onChange={handleFilterChange}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="end_date">End Date</label>
+                <input
+                  id="end_date"
+                  type="date"
+                  name="end_date"
+                  value={filters.end_date}
+                  onChange={handleFilterChange}
+                />
+              </div>
+
+              <input
+                type="number"
+                name="min_price"
+                placeholder="Minimum price"
+                min="0"
+                step="0.01"
+                value={filters.min_price}
+                onChange={handleFilterChange}
+              />
+
+              <input
+                type="number"
+                name="max_price"
+                placeholder="Maximum price"
+                min="0"
+                step="0.01"
+                value={filters.max_price}
+                onChange={handleFilterChange}
+              />
+            </div>
+
+            <div className="search-actions">
+              <button
+                type="submit"
+                className="search-button"
+                disabled={loading}
+              >
+                Search Events
+              </button>
+
+              <button
+                type="button"
+                className="reset-button"
+                onClick={handleReset}
+                disabled={loading}
+              >
+                Reset Filters
+              </button>
+            </div>
+          </form>
+        </section>
+
+        {/* Event Results */}
         {loading && (
           <p className="dashboard-message">Loading events...</p>
         )}
@@ -82,58 +238,64 @@ function EventDashboard({ onLogout, onCreateEvent }) {
 
         {!loading && !error && events.length === 0 && (
           <p className="dashboard-message">
-            No upcoming events available right now.
+            No events found. Try changing your search filters.
           </p>
         )}
 
         {!loading && !error && events.length > 0 && (
-          <div className="event-grid">
-            {events.map((event) => (
-              <div className="event-card-item" key={event.id}>
-                <div className="event-card-category">
-                  {event.category}
-                </div>
+          <>
+            <p className="dashboard-message">
+              {events.length} event(s) found
+            </p>
 
-                <h3>{event.name}</h3>
-
-                <p className="event-venue">
-                  <strong>Venue:</strong> {event.venue}
-                </p>
-
-                <p>
-                  <strong>Date:</strong> {formatDate(event.date_time)}
-                </p>
-
-                <div className="event-card-footer">
-                  <div>
-                    <span className="event-price-label">
-                      Ticket Price
-                    </span>
-                    <h3 className="event-price">
-                      ₹{Number(event.ticket_price).toLocaleString("en-IN")}
-                    </h3>
+            <div className="event-grid">
+              {events.map((event) => (
+                <div className="event-card-item" key={event.id}>
+                  <div className="event-card-category">
+                    {event.category}
                   </div>
 
-                  <div className="event-seats">
-                    <span className="event-price-label">
-                      Available Seats
-                    </span>
-                    <strong>{event.available_seats}</strong>
-                  </div>
-                </div>
+                  <h3>{event.name}</h3>
 
-                <button
-                  className="book-event-button"
-                  disabled={event.available_seats === 0}
-                  onClick={() => alert("Booking functionality coming soon!")}
-                >
-                  {event.available_seats === 0
-                    ? "Sold Out"
-                    : "Book Tickets"}
-                </button>
-              </div>
-            ))}
-          </div>
+                  <p className="event-venue">
+                    <strong>Venue:</strong> {event.venue}
+                  </p>
+
+                  <p>
+                    <strong>Date:</strong> {formatDate(event.date_time)}
+                  </p>
+
+                  <div className="event-card-footer">
+                    <div>
+                      <span className="event-price-label">
+                        Ticket Price
+                      </span>
+                      <h3 className="event-price">
+                        ₹{Number(event.ticket_price).toLocaleString("en-IN")}
+                      </h3>
+                    </div>
+
+                    <div className="event-seats">
+                      <span className="event-price-label">
+                        Available Seats
+                      </span>
+                      <strong>{event.available_seats}</strong>
+                    </div>
+                  </div>
+
+                  <button
+                    className="book-event-button"
+                    disabled={event.available_seats === 0}
+                    onClick={() => alert("Booking functionality coming soon!")}
+                  >
+                    {event.available_seats === 0
+                      ? "Sold Out"
+                      : "Book Tickets"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </>
         )}
       </main>
     </div>
