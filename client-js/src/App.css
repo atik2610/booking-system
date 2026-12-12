@@ -273,3 +273,144 @@ body {
   color: #6b7280;
   margin-top: 22px;
 }
+
+
+/* Event Creation Page */
+
+.event-page {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #f3f4f6;
+  padding: 25px;
+}
+
+.event-card {
+  width: 100%;
+  max-width: 650px;
+  background: white;
+  padding: 32px;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+}
+
+.event-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.event-header h1 {
+  color: #1f2937;
+  font-size: 26px;
+  margin-bottom: 6px;
+}
+
+.event-header p {
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.event-form-group {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 18px;
+  flex: 1;
+}
+
+.event-form-group label {
+  color: #374151;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.event-form-group input,
+.event-form-group select {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 14px;
+  outline: none;
+  background: white;
+}
+
+.event-form-group input:focus,
+.event-form-group select:focus {
+  border-color: #2563eb;
+}
+
+.event-form-row {
+  display: flex;
+  gap: 18px;
+}
+
+.event-submit-button {
+  width: 100%;
+  padding: 13px;
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.event-submit-button:hover {
+  background: #1d4ed8;
+}
+
+.event-submit-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.logout-button {
+  padding: 9px 16px;
+  background: #fee2e2;
+  color: #b91c1c;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.event-error,
+.event-success {
+  padding: 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+.event-error {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+
+.event-success {
+  color: #15803d;
+  background: #dcfce7;
+}
+
+@media (max-width: 550px) {
+  .event-card {
+    padding: 22px;
+  }
+
+  .event-form-row {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .event-header {
+    align-items: flex-start;
+  }
+}
+

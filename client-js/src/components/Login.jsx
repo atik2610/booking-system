@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import { loginUser } from "../services/authService";
+import CreateEvent from "./CreateEvent";
 
 function Login() {
   const [formData, setFormData] = useState({
@@ -11,6 +12,7 @@ function Login() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -19,6 +21,19 @@ function Login() {
       ...prev,
       [name]: value,
     }));
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("refreshToken");
+
+    setIsLoggedIn(false);
+    setError("");
+    setSuccess("");
+    setFormData({
+      username: "",
+      password: "",
+    });
   };
 
   const handleSubmit = async (e) => {
@@ -40,13 +55,18 @@ function Login() {
         password: formData.password,
       });
 
-      // Store JWT tokens for future authenticated API requests.
+      // Store JWT tokens for authenticated API requests.
       localStorage.setItem("accessToken", data.access);
       localStorage.setItem("refreshToken", data.refresh);
 
       setSuccess("Login successful!");
-      setFormData({ username: "", password: "" });
 
+      setFormData({
+        username: "",
+        password: "",
+      });
+
+      setIsLoggedIn(true);
     } catch (err) {
       setError(
         err.detail ||
@@ -58,10 +78,16 @@ function Login() {
     }
   };
 
+  // Show event creation page after successful login.
+  if (isLoggedIn) {
+    return <CreateEvent onLogout={handleLogout} />;
+  }
+
   return (
     <div className="login-page">
       <div className="login-card">
         <h1>Welcome Back</h1>
+
         <p className="login-subtitle">
           Login to your Event Booking account
         </p>
@@ -69,6 +95,7 @@ function Login() {
         <form onSubmit={handleSubmit}>
           <div className="login-form-group">
             <label htmlFor="username">Username</label>
+
             <input
               type="text"
               id="username"
@@ -77,11 +104,13 @@ function Login() {
               value={formData.username}
               onChange={handleChange}
               autoComplete="username"
+              required
             />
           </div>
 
           <div className="login-form-group">
             <label htmlFor="password">Password</label>
+
             <input
               type="password"
               id="password"
@@ -90,13 +119,20 @@ function Login() {
               value={formData.password}
               onChange={handleChange}
               autoComplete="current-password"
+              required
             />
           </div>
 
-          {error && <div className="login-error">{error}</div>}
+          {error && (
+            <div className="login-error">
+              {error}
+            </div>
+          )}
 
           {success && (
-            <div className="login-success">{success}</div>
+            <div className="login-success">
+              {success}
+            </div>
           )}
 
           <button
