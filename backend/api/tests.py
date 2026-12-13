@@ -620,3 +620,155 @@ class EventSearchAPITest(APITestCase):
             response.status_code,
             status.HTTP_401_UNAUTHORIZED
         )
+
+
+class EventUpdateAPITest(APITestCase):
+    update_url = None
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser(
+            username="admin",
+            email="admin@example.com",
+            password="AdminPass123!"
+        )
+
+        self.customer = User.objects.create_user(
+            username="customer",
+            email="customer@example.com",
+            password="CustomerPass123!"
+        )
+
+        self.event = Event.objects.create(
+            event_code="EVT301",
+            name="Original Concert",
+            venue="Ahmedabad Stadium",
+            category="concert",
+            date_time=timezone.now() + timedelta(days=30),
+            ticket_price="1000.00",
+            total_seats=500,
+            available_seats=400
+        )
+
+        self.update_url = f"/api/events/{self.event.id}/"
+
+        self.valid_data = {
+            "event_code": "EVT301",
+            "name": "Updated Concert",
+            "venue": "New Ahmedabad Stadium",
+            "category": "concert",
+            "date_time": (
+                timezone.now() + timedelta(days=45)
+            ).isoformat(),
+            "ticket_price": "1500.00",
+            "total_seats": 600
+        }
+
+    def test_admin_can_update_event(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.put(
+            self.update_url,
+            self.valid_data,
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        self.event.refresh_from_db()
+
+        self.assertEqual(self.event.name, "Updated Concert")
+        self.assertEqual(self.event.venue, "New Ahmedabad Stadium")
+        self.assertEqual(self.event.ticket_price, 1500)
+        self.assertEqual(self.event.total_seats, 600)
+
+    def test_available_seats_are_adjusted_when_total_seats_increase(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.put(
+            self.update_url,
+            self.valid_data,
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        self.event.refresh_from_db()
+
+        # Initially 500 total, 400 available.
+        # 100 seats were booked.
+        # New capacity is 600, so available seats become 500.
+        self.assertEqual(self.event.available_seats, 500)
+
+    def test_customer_cannot_update_event(self):
+        self.client.force_authenticate(user=self.customer)
+
+        response = self.client.put(
+            self.update_url,
+            self.valid_data,
+            format="json"
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_403_FORBIDDEN
+        )
+
+    def test_unauthenticated_user_cannot_update_event(self):
+        response = self.client.put(
+            self.update_url,
+            self.valid_data,
+            format="json"
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_401_UNAUTHORIZED
+        )
+
+    def test_update_nonexistent_event_returns_404(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.put(
+            "/api/events/99999/",
+            self.valid_data,
+            format="json"
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_404_NOT_FOUND
+        )
+
+    def test_invalid_event_data_is_rejected(self):
+        self.client.force_authenticate(user=self.admin)
+
+        invalid_data = self.valid_data.copy()
+        invalid_data["ticket_price"] = "-100"
+
+        response = self.client.put(
+            self.update_url,
+            invalid_data,
+            format="json"
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST
+        )
+
+    def test_total_seats_cannot_be_less_than_already_booked_seats(self):
+        self.client.force_authenticate(user=self.admin)
+
+        invalid_data = self.valid_data.copy()
+        invalid_data["total_seats"] = 50
+
+        response = self.client.put(
+            self.update_url,
+            invalid_data,
+            format="json"
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST
+        )
