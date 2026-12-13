@@ -190,11 +190,21 @@ class EventSearchView(APIView):
         serializer = EventListSerializer(events, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
-from rest_framework import generics
-from rest_framework.permissions import IsAdminUser
+from django.db.models.deletion import ProtectedError
+from rest_framework.exceptions import ValidationError
 from .serializers import EventUpdateSerializer
 
-class EventUpdateView(generics.UpdateAPIView):
+class EventDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Event.objects.all()
-    serializer_class = EventUpdateSerializer
     permission_classes = [IsAdminUser]
+
+    def get_serializer_class(self):
+        return EventUpdateSerializer
+
+    def perform_destroy(self, instance):
+        try:
+            instance.delete()
+        except ProtectedError:
+            raise ValidationError({
+                "detail": "This event cannot be deleted because it has existing bookings."
+            })
