@@ -851,3 +851,149 @@ class EventDeleteAPITest(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertTrue(Event.objects.filter(id=self.event.id).exists())
+
+from datetime import timedelta
+from django.utils import timezone
+from django.contrib.auth.models import User
+from rest_framework.test import APITestCase
+from rest_framework import status
+from .models import Event, Booking
+
+
+class EventBookingAPITest(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="customer",
+            password="customerpass123"
+        )
+
+        self.event = Event.objects.create(
+            event_code="EVT-BOOK-001",
+            name="Test Concert",
+            venue="Ahmedabad",
+            category="concert",
+            date_time=timezone.now() + timedelta(days=10),
+            ticket_price=500,
+            total_seats=100,
+            available_seats=100
+        )
+
+        self.url = f"/api/events/{self.event.id}/book/"
+
+    def test_authenticated_user_can_book_tickets(self):
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.post(
+            self.url,
+            {"tickets": 2},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["tickets"], 2)
+        self.assertEqual(float(response.data["total_price"]), 1000.0)
+
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.available_seats, 98)
+
+        booking = Booking.objects.get(id=response.data["id"])
+        self.assertEqual(booking.user, self.user)
+        self.assertEqual(booking.event, self.event)
+
+    def test_user_cannot_book_without_authentication(self):
+        response = self.client.post(
+            self.url,
+            {"tickets": 2},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(Booking.objects.count(), 0)
+
+    def test_booking_requires_at_least_one_ticket(self):
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.post(
+            self.url,
+            {"tickets": 0},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.available_seats, 100)
+
+    def test_booking_rejects_negative_ticket_quantity(self):
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.post(
+            self.url,
+            {"tickets": -2},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.available_seats, 100)
+
+    def test_user_cannot_book_more_than_available_seats(self):
+        self.client.force_authenticate(user=self.user)
+
+        self.event.available_seats = 1
+        self.event.save()
+
+        response = self.client.post(
+            self.url,
+            {"tickets": 2},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Booking.objects.count(), 0)
+
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.available_seats, 1)
+
+    def test_user_cannot_book_past_event(self):
+        self.client.force_authenticate(user=self.user)
+
+        self.event.date_time = timezone.now() - timedelta(days=1)
+        self.event.save()
+
+        response = self.client.post(
+            self.url,
+            {"tickets": 2},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Booking.objects.count(), 0)
+
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.available_seats, 100)
+
+    def test_booking_rejects_missing_ticket_quantity(self):
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.post(
+            self.url,
+            {},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Booking.objects.count(), 0)
+
+    def test_booking_rejects_non_integer_ticket_quantity(self):
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.post(
+            self.url,
+            {"tickets": "two"},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Booking.objects.count(), 0)
