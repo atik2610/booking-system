@@ -1156,3 +1156,105 @@ class AddSeatsAPITest(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+class MyBookingsAPITest(APITestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="booking_user",
+            password="test123"
+        )
+
+        self.other_user = User.objects.create_user(
+            username="other_user",
+            password="test123"
+        )
+
+        self.event = Event.objects.create(
+            event_code="EVT-MYBOOK-001",
+            name="Test Concert",
+            venue="Ahmedabad",
+            category="concert",
+            date_time=timezone.now() + timedelta(days=10),
+            ticket_price=500,
+            total_seats=100,
+            available_seats=90
+        )
+
+        self.booking = Booking.objects.create(
+            user=self.user,
+            event=self.event,
+            tickets=2,
+            total_price=1000,
+            status="confirmed"
+        )
+
+        self.other_booking = Booking.objects.create(
+            user=self.other_user,
+            event=self.event,
+            tickets=3,
+            total_price=1500,
+            status="confirmed"
+        )
+
+        self.url = "/api/bookings/me/"
+
+    def test_user_can_view_their_bookings(self):
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+
+        booking = response.data[0]
+
+        self.assertEqual(booking["id"], self.booking.id)
+        self.assertEqual(booking["event_id"], self.event.id)
+        self.assertEqual(booking["event_name"], "Test Concert")
+        self.assertEqual(booking["tickets"], 2)
+        self.assertEqual(booking["total_price"], "1000.00")
+        self.assertEqual(booking["status"], "confirmed")
+
+    def test_user_cannot_view_other_users_bookings(self):
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.get(self.url)
+
+        booking_ids = [booking["id"] for booking in response.data]
+
+        self.assertIn(self.booking.id, booking_ids)
+        self.assertNotIn(self.other_booking.id, booking_ids)
+
+    def test_unauthenticated_user_cannot_view_bookings(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_401_UNAUTHORIZED
+        )
+
+    def test_user_with_no_bookings_gets_empty_list(self):
+        new_user = User.objects.create_user(
+            username="new_user",
+            password="test123"
+        )
+
+        self.client.force_authenticate(user=new_user)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data, [])
+
+    def test_booking_response_contains_event_details(self):
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.get(self.url)
+
+        booking = response.data[0]
+
+        self.assertEqual(booking["event_venue"], "Ahmedabad")
+        self.assertEqual(booking["event_category"], "concert")
+        self.assertIn("event_date_time", booking)
+        self.assertIn("booking_date", booking)
