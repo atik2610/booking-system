@@ -1,4 +1,15 @@
-just give basic command to setup a basic working project,where we have one api returning hello,we test it and show it on react frontend.give basic command for setup and code.we will use normal css only
+https://chatgpt.com/share/6b1e87c5-147c-83ec-b0d0-bf5ac919cc1f
 
-lets create db in models.py something like that
+https://chatgpt.com/share/6b1e87d7-dc48-83e8-b4a0-3c2effcecffe
 
+https://chatgpt.com/share/6b1e87e5-6c80-83e8-84ae-abfe68249bdf
+
+https://chatgpt.com/share/6b1e87f3-566c-83e8-be9a-d39a4edd030a
+
+https://chatgpt.com/share/6b1e8802-871c-83ee-9142-569b99bcfbf9
+
+https://chatgpt.com/share/6b1e880f-62b0-83ec-aa52-7e6e055e98d8
+
+https://chatgpt.com/share/6b1e881c-6180-83ee-96a5-c0a8ed5ca218
+
+https://chatgpt.com/share/6b1e882b-7bbc-83ec-959a-daf320843771
