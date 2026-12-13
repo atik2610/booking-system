@@ -6,6 +6,7 @@ import {
   updateEvent,
   deleteEvent,
   bookEvent,
+  addSeats,
 } from "../services/eventService";
 
 function EventDashboard({
@@ -41,6 +42,11 @@ function EventDashboard({
   const [bookingQuantities, setBookingQuantities] = useState({});
   const [bookingLoadingEventId, setBookingLoadingEventId] = useState(null);
   const [bookingFeedback, setBookingFeedback] = useState({});
+
+  // Add seats states (admin only)
+  const [seatAdditions, setSeatAdditions] = useState({});
+  const [addingSeatsEventId, setAddingSeatsEventId] = useState(null);
+  const [seatAdditionFeedback, setSeatAdditionFeedback] = useState({});
 
   // Fetch upcoming events
   const fetchEvents = async () => {
@@ -396,6 +402,101 @@ function EventDashboard({
     }
   };
 
+  // Handle add-seats input changes
+  const handleSeatAdditionChange = (eventId, value) => {
+    setSeatAdditions((prev) => ({
+      ...prev,
+      [eventId]: value,
+    }));
+
+    setSeatAdditionFeedback((prev) => ({
+      ...prev,
+      [eventId]: null,
+    }));
+  };
+
+  // Add seats to an event (admin only)
+  const handleAddSeats = async (eventId) => {
+    const quantity = seatAdditions[eventId] ?? "";
+    const seats = Number(quantity);
+
+    if (
+      quantity === "" ||
+      !Number.isInteger(seats) ||
+      seats <= 0
+    ) {
+      setSeatAdditionFeedback((prev) => ({
+        ...prev,
+        [eventId]: {
+          type: "error",
+          message: "Enter a valid positive whole number of seats.",
+        },
+      }));
+      return;
+    }
+
+    try {
+      setAddingSeatsEventId(eventId);
+      setSeatAdditionFeedback((prev) => ({
+        ...prev,
+        [eventId]: null,
+      }));
+
+      const response = await addSeats(eventId, seats);
+
+      setEvents((prev) =>
+        prev.map((event) =>
+          event.id === eventId
+            ? {
+                ...event,
+                total_seats: response.total_seats,
+                available_seats: response.available_seats,
+              }
+            : event
+        )
+      );
+
+      setSeatAdditions((prev) => ({
+        ...prev,
+        [eventId]: "",
+      }));
+
+      setSeatAdditionFeedback((prev) => ({
+        ...prev,
+        [eventId]: {
+          type: "success",
+          message: response.message || `${seats} seats added successfully.`,
+        },
+      }));
+    } catch (err) {
+      let message = "Unable to add seats. Please try again.";
+
+      if (err.status === 401) {
+        message = "Your session has expired. Please log in again.";
+      } else if (err.status === 403) {
+        message = "Only administrators can add seats.";
+      } else if (err.status === 404) {
+        message = "Event not found.";
+      } else if (err.data?.seats) {
+        message = Array.isArray(err.data.seats)
+          ? err.data.seats.join(", ")
+          : err.data.seats;
+      } else if (err.data?.detail) {
+        message = err.data.detail;
+      }
+
+      setSeatAdditionFeedback((prev) => ({
+        ...prev,
+        [eventId]: {
+          type: "error",
+          message,
+        },
+      }));
+    } finally {
+      setAddingSeatsEventId(null);
+    }
+  };
+
   // Format event date
   const formatDate = (dateTime) => {
     return new Date(dateTime).toLocaleString("en-IN", {
@@ -739,6 +840,49 @@ function EventDashboard({
                           ? "Deleting..."
                           : "Delete Event"}
                       </button>
+                    </div>
+                  )}
+
+                  {/* Add Seats - Admin Only */}
+                  {isAdmin && (
+                    <div className="add-seats-section">
+                      <label htmlFor={`add-seats-${event.id}`}>
+                        Number of seats to add
+                      </label>
+
+                      <div className="add-seats-controls">
+                        <input
+                          id={`add-seats-${event.id}`}
+                          type="number"
+                          min="1"
+                          step="1"
+                          placeholder="Enter seats"
+                          value={seatAdditions[event.id] ?? ""}
+                          onChange={(e) =>
+                            handleSeatAdditionChange(event.id, e.target.value)
+                          }
+                          disabled={addingSeatsEventId === event.id}
+                        />
+
+                        <button
+                          type="button"
+                          className="add-seats-button"
+                          onClick={() => handleAddSeats(event.id)}
+                          disabled={addingSeatsEventId === event.id}
+                        >
+                          {addingSeatsEventId === event.id
+                            ? "Adding..."
+                            : "Add Seats"}
+                        </button>
+                      </div>
+
+                      {seatAdditionFeedback[event.id] && (
+                        <p
+                          className={`seat-addition-feedback ${seatAdditionFeedback[event.id].type}`}
+                        >
+                          {seatAdditionFeedback[event.id].message}
+                        </p>
+                      )}
                     </div>
                   )}
 
