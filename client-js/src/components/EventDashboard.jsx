@@ -5,6 +5,7 @@ import {
   searchEvents,
   updateEvent,
   deleteEvent,
+  bookEvent,
 } from "../services/eventService";
 
 function EventDashboard({
@@ -26,13 +27,20 @@ function EventDashboard({
     max_price: "",
   });
 
+  // Edit event states
   const [editingEvent, setEditingEvent] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState("");
 
+  // Delete event states
   const [deletingEventId, setDeletingEventId] = useState(null);
   const [deleteError, setDeleteError] = useState("");
+
+  // Booking states
+  const [bookingQuantities, setBookingQuantities] = useState({});
+  const [bookingLoadingEventId, setBookingLoadingEventId] = useState(null);
+  const [bookingFeedback, setBookingFeedback] = useState({});
 
   // Fetch upcoming events
   const fetchEvents = async () => {
@@ -82,7 +90,15 @@ function EventDashboard({
       if (err.status === 401) {
         setError("Your session has expired. Please log in again.");
       } else if (err.status === 400) {
-        setError("Invalid search filters. Please check your inputs.");
+        const messages = Object.entries(err.data || {})
+          .map(([field, value]) => {
+            return `${field}: ${
+              Array.isArray(value) ? value.join(", ") : value
+            }`;
+          })
+          .join(" | ");
+
+        setError(messages || "Invalid search filters. Please check your inputs.");
       } else {
         setError("Unable to search events. Please try again.");
       }
@@ -223,12 +239,10 @@ function EventDashboard({
 
       await deleteEvent(event.id);
 
-      // Remove deleted event from the displayed results
       setEvents((prev) =>
         prev.filter((item) => item.id !== event.id)
       );
 
-      // Close edit form if the deleted event was being edited
       if (editingEvent?.id === event.id) {
         handleCancelEdit();
       }
@@ -249,6 +263,136 @@ function EventDashboard({
       }
     } finally {
       setDeletingEventId(null);
+    }
+  };
+
+  // Handle booking quantity changes
+  const handleBookingQuantityChange = (eventId, value) => {
+    setBookingQuantities((prev) => ({
+      ...prev,
+      [eventId]: value,
+    }));
+
+    setBookingFeedback((prev) => ({
+      ...prev,
+      [eventId]: "",
+    }));
+  };
+
+  // Book tickets
+  const handleBookEvent = async (event) => {
+    const quantity = bookingQuantities[event.id] ?? "1";
+    const tickets = Number(quantity);
+
+    if (
+      quantity === "" ||
+      !Number.isInteger(tickets) ||
+      tickets < 1
+    ) {
+      setBookingFeedback((prev) => ({
+        ...prev,
+        [event.id]: {
+          type: "error",
+          message: "Please enter a valid ticket quantity.",
+        },
+      }));
+      return;
+    }
+
+    if (tickets > event.available_seats) {
+      setBookingFeedback((prev) => ({
+        ...prev,
+        [event.id]: {
+          type: "error",
+          message: `Only ${event.available_seats} tickets are available.`,
+        },
+      }));
+      return;
+    }
+
+    try {
+      setBookingLoadingEventId(event.id);
+
+      setBookingFeedback((prev) => ({
+        ...prev,
+        [event.id]: null,
+      }));
+
+      const response = await bookEvent(event.id, tickets);
+
+      // Update available seats
+      setEvents((prev) =>
+        prev.map((item) =>
+          item.id === event.id
+            ? {
+                ...item,
+                available_seats: response.available_seats,
+              }
+            : item
+        )
+      );
+
+      // Reset quantity
+      setBookingQuantities((prev) => ({
+        ...prev,
+        [event.id]: "1",
+      }));
+
+      // Show booking confirmation
+      setBookingFeedback((prev) => ({
+        ...prev,
+        [event.id]: {
+          type: "success",
+          message: `Successfully booked ${response.booking.tickets} ticket(s)! Total: ₹${Number(
+            response.booking.total_price
+          ).toLocaleString("en-IN")}`,
+        },
+      }));
+    } catch (err) {
+      let message = "Unable to book tickets. Please try again.";
+
+      if (err.status === 401) {
+        message = "Your session has expired. Please log in again.";
+      } else if (err.status === 400) {
+        message =
+          err.data?.detail ||
+          err.data?.tickets ||
+          "Invalid booking request.";
+      } else if (err.status === 404) {
+        message = "Event not found.";
+      }
+
+      setBookingFeedback((prev) => ({
+        ...prev,
+        [event.id]: {
+          type: "error",
+          message,
+        },
+      }));
+
+      // Refresh event availability in case another user
+      // booked tickets at the same time.
+      if (err.status === 400) {
+        try {
+          const latestEvents = await getUpcomingEvents();
+
+          setEvents((prev) =>
+            prev.map((item) => {
+              const latest = latestEvents.find(
+                (latestEvent) => latestEvent.id === item.id
+              );
+
+              return latest
+                ? { ...item, available_seats: latest.available_seats }
+                : item;
+            })
+          );
+        } catch {
+          // Keep the original booking error visible.
+        }
+      }
+    } finally {
+      setBookingLoadingEventId(null);
     }
   };
 
@@ -576,6 +720,7 @@ function EventDashboard({
                     </div>
                   </div>
 
+                  {/* Admin Actions */}
                   {isAdmin && (
                     <div className="event-admin-actions">
                       <button
@@ -597,17 +742,55 @@ function EventDashboard({
                     </div>
                   )}
 
-                  <button
-                    className="book-event-button"
-                    disabled={event.available_seats === 0}
-                    onClick={() =>
-                      alert("Booking functionality coming soon!")
-                    }
-                  >
-                    {event.available_seats === 0
-                      ? "Sold Out"
-                      : "Book Tickets"}
-                  </button>
+                  {/* Ticket Booking */}
+                  <div className="booking-section">
+                    <label htmlFor={`tickets-${event.id}`}>
+                      Number of Tickets
+                    </label>
+
+                    <input
+                      id={`tickets-${event.id}`}
+                      type="number"
+                      min="1"
+                      max={event.available_seats}
+                      value={bookingQuantities[event.id] ?? "1"}
+                      onChange={(e) =>
+                        handleBookingQuantityChange(
+                          event.id,
+                          e.target.value
+                        )
+                      }
+                      disabled={
+                        event.available_seats === 0 ||
+                        bookingLoadingEventId === event.id
+                      }
+                    />
+
+                    <button
+                      className="book-event-button"
+                      onClick={() => handleBookEvent(event)}
+                      disabled={
+                        event.available_seats === 0 ||
+                        bookingLoadingEventId === event.id
+                      }
+                    >
+                      {event.available_seats === 0
+                        ? "Sold Out"
+                        : bookingLoadingEventId === event.id
+                          ? "Booking..."
+                          : "Book Tickets"}
+                    </button>
+
+                    {bookingFeedback[event.id] && (
+                      <p
+                        className={`booking-feedback ${
+                          bookingFeedback[event.id].type
+                        }`}
+                      >
+                        {bookingFeedback[event.id].message}
+                      </p>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

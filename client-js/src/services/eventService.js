@@ -117,3 +117,17 @@ export const deleteEvent = async (eventId) => {
 
   return true;
 };
+
+
+export const bookEvent = async (eventId, bookingData) => {
+  const response = await fetch(`${API_URL}/events/${eventId}/book/`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+    },
+    body: JSON.stringify(bookingData),
+  });
+
+  return handleResponse(response);
+};

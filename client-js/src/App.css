@@ -825,3 +825,37 @@ body {
   color: #dc2626;
   margin: 12px 0;
 }
+
+.booking-section {
+  margin-top: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.booking-section label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.booking-section input {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.booking-feedback {
+  margin-top: 5px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.booking-feedback.success {
+  color: #166534;
+}
+
+.booking-feedback.error {
+  color: #dc2626;
+}
