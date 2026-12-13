@@ -997,3 +997,162 @@ class EventBookingAPITest(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(Booking.objects.count(), 0)
+
+from datetime import timedelta
+from django.utils import timezone
+from django.contrib.auth.models import User
+from rest_framework.test import APITestCase
+from rest_framework import status
+
+from .models import Event
+
+class AddSeatsAPITest(APITestCase):
+
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="admin",
+            password="admin123",
+            is_staff=True
+        )
+
+        self.customer = User.objects.create_user(
+            username="customer",
+            password="customer123"
+        )
+
+        self.event = Event.objects.create(
+            event_code="EVT-SEATS-001",
+            name="Test Concert",
+            venue="Ahmedabad",
+            category="concert",
+            date_time=timezone.now() + timedelta(days=10),
+            ticket_price=500,
+            total_seats=100,
+            available_seats=10
+        )
+
+        self.url = f"/api/events/{self.event.id}/add-seats/"
+
+    def test_admin_can_add_seats(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.post(
+            self.url,
+            {"seats": 50},
+            format="json"
+        )
+
+        self.event.refresh_from_db()
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.event.total_seats, 150)
+        self.assertEqual(self.event.available_seats, 60)
+
+        self.assertEqual(response.data["total_seats"], 150)
+        self.assertEqual(response.data["available_seats"], 60)
+
+    def test_adding_seats_preserves_already_booked_seats(self):
+        self.client.force_authenticate(user=self.admin)
+
+        self.client.post(
+            self.url,
+            {"seats": 25},
+            format="json"
+        )
+
+        self.event.refresh_from_db()
+
+        # Initially 90 seats were already booked.
+        self.assertEqual(
+            self.event.total_seats - self.event.available_seats,
+            90
+        )
+
+        self.assertEqual(self.event.total_seats, 125)
+        self.assertEqual(self.event.available_seats, 35)
+
+    def test_customer_cannot_add_seats(self):
+        self.client.force_authenticate(user=self.customer)
+
+        response = self.client.post(
+            self.url,
+            {"seats": 50},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_unauthenticated_user_cannot_add_seats(self):
+        response = self.client.post(
+            self.url,
+            {"seats": 50},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_zero_seats_are_rejected(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.post(
+            self.url,
+            {"seats": 0},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_negative_seats_are_rejected(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.post(
+            self.url,
+            {"seats": -10},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_missing_seats_field_is_rejected(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.post(
+            self.url,
+            {},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_non_integer_seats_are_rejected(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.post(
+            self.url,
+            {"seats": "fifty"},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_boolean_seats_are_rejected(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.post(
+            self.url,
+            {"seats": True},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_nonexistent_event_returns_404(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.post(
+            "/api/events/99999/add-seats/",
+            {"seats": 50},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
