@@ -8,6 +8,7 @@ import {
   bookEvent,
   addSeats,
   getMyBookings,
+  cancelBooking,
 } from "../services/eventService";
 
 function EventDashboard({
@@ -54,6 +55,8 @@ function EventDashboard({
   const [myBookings, setMyBookings] = useState([]);
   const [myBookingsLoading, setMyBookingsLoading] = useState(false);
   const [myBookingsError, setMyBookingsError] = useState("");
+  const [cancellingBookingId, setCancellingBookingId] = useState(null);
+  const [cancellationFeedback, setCancellationFeedback] = useState({});
 
   // Fetch upcoming events
   const fetchEvents = async () => {
@@ -531,6 +534,85 @@ function EventDashboard({
     }
   };
 
+  // Cancel a booking belonging to the logged-in user
+  const handleCancelBooking = async (booking) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to cancel your booking for "${booking.event_name}"?`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setCancellingBookingId(booking.id);
+      setCancellationFeedback((prev) => ({
+        ...prev,
+        [booking.id]: null,
+      }));
+
+      const response = await cancelBooking(booking.id);
+
+      // Keep the booking in history, but update its status.
+      setMyBookings((prev) =>
+        prev.map((item) =>
+          item.id === booking.id
+            ? { ...item, status: response.booking?.status || "cancelled" }
+            : item
+        )
+      );
+
+      // The cancellation restores these tickets to the event.
+      const eventId = response.booking?.event_id ?? booking.event_id;
+      if (eventId != null && response.available_seats != null) {
+        setEvents((prev) =>
+          prev.map((event) =>
+            event.id === eventId
+              ? { ...event, available_seats: response.available_seats }
+              : event
+          )
+        );
+      }
+
+      setCancellationFeedback((prev) => ({
+        ...prev,
+        [booking.id]: {
+          type: "success",
+          message: response.message || "Booking cancelled successfully.",
+        },
+      }));
+    } catch (err) {
+      let message = "Unable to cancel booking. Please try again.";
+
+      if (err.status === 400) {
+        message =
+          err.data?.detail ||
+          "This booking cannot be cancelled.";
+      } else if (err.status === 401) {
+        message = "Your session has expired. Please log in again.";
+      } else if (err.status === 403) {
+        message = "You are not allowed to cancel this booking.";
+      } else if (err.status === 404) {
+        message = "Booking not found.";
+      }
+
+      setCancellationFeedback((prev) => ({
+        ...prev,
+        [booking.id]: {
+          type: "error",
+          message,
+        },
+      }));
+
+      // Reload bookings to reflect the latest server-side status.
+      if (err.status === 400) {
+        await fetchMyBookings();
+      }
+    } finally {
+      setCancellingBookingId(null);
+    }
+  };
+
   // Format event date
   const formatDate = (dateTime) => {
     return new Date(dateTime).toLocaleString("en-IN", {
@@ -622,6 +704,32 @@ function EventDashboard({
                       {Number(booking.total_price).toLocaleString("en-IN")}
                     </p>
                     <p><strong>Booking date:</strong> {formatDate(booking.booking_date)}</p>
+
+                    {booking.status === "confirmed" && (
+                      <button
+                        type="button"
+                        className="cancel-booking-button"
+                        onClick={() => handleCancelBooking(booking)}
+                        disabled={
+                          cancellingBookingId === booking.id ||
+                          new Date(booking.event_date_time).getTime() <= Date.now()
+                        }
+                      >
+                        {cancellingBookingId === booking.id
+                          ? "Cancelling..."
+                          : new Date(booking.event_date_time).getTime() <= Date.now()
+                            ? "Cancellation Closed"
+                            : "Cancel Booking"}
+                      </button>
+                    )}
+
+                    {cancellationFeedback[booking.id] && (
+                      <p
+                        className={`cancellation-feedback ${cancellationFeedback[booking.id].type}`}
+                      >
+                        {cancellationFeedback[booking.id].message}
+                      </p>
+                    )}
                   </article>
                 ))}
               </div>

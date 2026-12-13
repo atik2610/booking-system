@@ -960,3 +960,35 @@ body {
   margin: 8px 0;
   font-size: 14px;
 }
+
+.cancel-booking-button {
+  margin-top: 12px;
+  padding: 9px 14px;
+  border: none;
+  border-radius: 5px;
+  background-color: #dc3545;
+  color: white;
+  cursor: pointer;
+}
+
+.cancel-booking-button:hover:not(:disabled) {
+  background-color: #b02a37;
+}
+
+.cancel-booking-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.cancellation-feedback {
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.cancellation-feedback.success {
+  color: #16803c;
+}
+
+.cancellation-feedback.error {
+  color: #d32f2f;
+}

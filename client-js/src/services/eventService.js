@@ -155,3 +155,17 @@ export const getMyBookings = async () => {
 
   return handleResponse(response);
 };
+
+export const cancelBooking = async (bookingId) => {
+  const response = await fetch(
+    `${API_URL}/bookings/${bookingId}/cancel/`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${getAccessToken()}`,
+      },
+    }
+  );
+
+  return handleResponse(response);
+};
