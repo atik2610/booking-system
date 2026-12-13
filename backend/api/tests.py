@@ -1258,3 +1258,128 @@ class MyBookingsAPITest(APITestCase):
         self.assertEqual(booking["event_category"], "concert")
         self.assertIn("event_date_time", booking)
         self.assertIn("booking_date", booking)
+
+class CancelBookingAPITest(APITestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="booking_owner",
+            password="test123"
+        )
+
+        self.other_user = User.objects.create_user(
+            username="other_user",
+            password="test123"
+        )
+
+        self.event = Event.objects.create(
+            event_code="EVT-CANCEL-001",
+            name="Test Concert",
+            venue="Ahmedabad",
+            category="concert",
+            date_time=timezone.now() + timedelta(days=10),
+            ticket_price=500,
+            total_seats=10,
+            available_seats=8
+        )
+
+        self.booking = Booking.objects.create(
+            user=self.user,
+            event=self.event,
+            tickets=2,
+            total_price=1000,
+            status="confirmed"
+        )
+
+        self.url = f"/api/bookings/{self.booking.id}/cancel/"
+
+    def test_user_can_cancel_their_own_booking(self):
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.post(self.url)
+
+        self.booking.refresh_from_db()
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.booking.status, "cancelled")
+        self.assertEqual(response.data["booking"]["status"], "cancelled")
+
+    def test_cancellation_restores_available_seats(self):
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.post(self.url)
+
+        self.event.refresh_from_db()
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.event.available_seats, 10)
+        self.assertEqual(response.data["available_seats"], 10)
+
+    def test_another_user_cannot_cancel_the_booking(self):
+        self.client.force_authenticate(user=self.other_user)
+
+        response = self.client.post(self.url)
+
+        self.booking.refresh_from_db()
+        self.event.refresh_from_db()
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_403_FORBIDDEN
+        )
+        self.assertEqual(self.booking.status, "confirmed")
+        self.assertEqual(self.event.available_seats, 8)
+
+    def test_unauthenticated_user_cannot_cancel_booking(self):
+        response = self.client.post(self.url)
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_401_UNAUTHORIZED
+        )
+
+    def test_already_cancelled_booking_cannot_be_cancelled_again(self):
+        self.booking.status = "cancelled"
+        self.booking.save()
+
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.post(self.url)
+
+        self.event.refresh_from_db()
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST
+        )
+
+        # Seats must not be restored a second time.
+        self.assertEqual(self.event.available_seats, 8)
+
+    def test_booking_cannot_be_cancelled_after_event_starts(self):
+        self.event.date_time = timezone.now() - timedelta(minutes=1)
+        self.event.save()
+
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.post(self.url)
+
+        self.booking.refresh_from_db()
+        self.event.refresh_from_db()
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST
+        )
+        self.assertEqual(self.booking.status, "confirmed")
+        self.assertEqual(self.event.available_seats, 8)
+
+    def test_nonexistent_booking_returns_404(self):
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.post("/api/bookings/99999/cancel/")
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_404_NOT_FOUND
+        )
