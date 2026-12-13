@@ -268,3 +268,59 @@ class EventBookingView(APIView):
             response_serializer.data,
             status=status.HTTP_201_CREATED
         )
+
+from django.db import transaction
+from rest_framework.views import APIView
+from rest_framework.permissions import IsAdminUser
+from rest_framework.response import Response
+from rest_framework import status
+from django.shortcuts import get_object_or_404
+
+from .models import Event
+
+class EventAddSeatsView(APIView):
+    permission_classes = [IsAdminUser]
+
+    def post(self, request, pk):
+        seats = request.data.get("seats")
+
+        # Validate input. bool is a subclass of int in Python,
+        # so explicitly reject it.
+        if isinstance(seats, bool) or not isinstance(seats, int):
+            return Response(
+                {"seats": "Seats must be an integer."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if seats <= 0:
+            return Response(
+                {"seats": "Seats must be greater than zero."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        with transaction.atomic():
+            event = get_object_or_404(
+                Event.objects.select_for_update(),
+                pk=pk
+            )
+
+            event.total_seats += seats
+            event.available_seats += seats
+
+            event.save(
+                update_fields=[
+                    "total_seats",
+                    "available_seats",
+                    "updated_at"
+                ]
+            )
+
+        return Response(
+            {
+                "message": f"{seats} seats added successfully.",
+                "event_id": event.id,
+                "total_seats": event.total_seats,
+                "available_seats": event.available_seats
+            },
+            status=status.HTTP_200_OK
+        )
