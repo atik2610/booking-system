@@ -9,4 +9,5 @@ urlpatterns = [
     path('events/<int:pk>/', views.EventDetailView.as_view(), name='event-detail'),
     path('events/<int:pk>/book/',views.EventBookingView.as_view(),name='event-booking'),
     path('events/<int:pk>/add-seats/',views.EventAddSeatsView.as_view(),name='event-add-seats'),
+    path("bookings/me/",views.MyBookingsView.as_view(),name="my-bookings"),
 ]

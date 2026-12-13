@@ -324,3 +324,18 @@ class EventAddSeatsView(APIView):
             },
             status=status.HTTP_200_OK
         )
+from rest_framework.permissions import IsAuthenticated
+from rest_framework import generics
+from .models import Booking
+from .serializers import MyBookingSerializer
+class MyBookingsView(generics.ListAPIView):
+    serializer_class = MyBookingSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return (
+            Booking.objects
+            .filter(user=self.request.user)
+            .select_related("event")
+            .order_by("-booking_date")
+        )

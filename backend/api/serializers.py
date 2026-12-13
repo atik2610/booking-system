@@ -174,3 +174,29 @@ class BookingSerializer(serializers.ModelSerializer):
             "status",
         ]
         read_only_fields = fields
+
+class MyBookingSerializer(serializers.ModelSerializer):
+    event_id = serializers.IntegerField(source="event.id", read_only=True)
+    event_name = serializers.CharField(source="event.name", read_only=True)
+    event_venue = serializers.CharField(source="event.venue", read_only=True)
+    event_category = serializers.CharField(source="event.category", read_only=True)
+    event_date_time = serializers.DateTimeField(
+        source="event.date_time",
+        read_only=True
+    )
+
+    class Meta:
+        model = Booking
+        fields = [
+            "id",
+            "event_id",
+            "event_name",
+            "event_venue",
+            "event_category",
+            "event_date_time",
+            "tickets",
+            "total_price",
+            "booking_date",
+            "status",
+        ]
+        read_only_fields = fields
