@@ -76,3 +76,25 @@ export const searchEvents = async (filters) => {
 
   return data;
 };
+
+
+export const updateEvent = async (eventId, eventData) => {
+  const accessToken = localStorage.getItem("accessToken");
+
+  const response = await fetch(`${API_URL}/events/${eventId}/`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(eventData),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw { status: response.status, data };
+  }
+
+  return data;
+};

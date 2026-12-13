@@ -3,9 +3,14 @@ import { useEffect, useState } from "react";
 import {
   getUpcomingEvents,
   searchEvents,
+  updateEvent,
 } from "../services/eventService";
 
-function EventDashboard({ onLogout, onCreateEvent }) {
+function EventDashboard({
+  onLogout,
+  onCreateEvent,
+  isAdmin = false,
+}) {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -19,6 +24,11 @@ function EventDashboard({ onLogout, onCreateEvent }) {
     min_price: "",
     max_price: "",
   });
+
+  const [editingEvent, setEditingEvent] = useState(null);
+  const [editForm, setEditForm] = useState({});
+  const [editLoading, setEditLoading] = useState(false);
+  const [editError, setEditError] = useState("");
 
   const fetchEvents = async () => {
     try {
@@ -63,6 +73,8 @@ function EventDashboard({ onLogout, onCreateEvent }) {
     } catch (err) {
       if (err.status === 401) {
         setError("Your session has expired. Please log in again.");
+      } else if (err.status === 400) {
+        setError("Invalid search filters. Please check your inputs.");
       } else {
         setError("Unable to search events. Please try again.");
       }
@@ -83,6 +95,103 @@ function EventDashboard({ onLogout, onCreateEvent }) {
     });
 
     await fetchEvents();
+  };
+
+  const handleEditClick = (event) => {
+    const date = new Date(event.date_time);
+
+    const localDateTime = new Date(
+      date.getTime() - date.getTimezoneOffset() * 60000
+    )
+      .toISOString()
+      .slice(0, 16);
+
+    setEditingEvent(event);
+    setEditError("");
+
+    setEditForm({
+      event_code: event.event_code,
+      name: event.name,
+      venue: event.venue,
+      category: event.category,
+      date_time: localDateTime,
+      ticket_price: event.ticket_price,
+      total_seats: event.total_seats,
+    });
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  };
+
+  const handleEditChange = (e) => {
+    const { name, value } = e.target;
+
+    setEditForm((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const handleUpdateEvent = async (e) => {
+    e.preventDefault();
+
+    try {
+      setEditLoading(true);
+      setEditError("");
+
+      const updatedData = {
+        ...editForm,
+        date_time: new Date(editForm.date_time).toISOString(),
+        ticket_price: Number(editForm.ticket_price),
+        total_seats: Number(editForm.total_seats),
+      };
+
+      const updatedEvent = await updateEvent(
+        editingEvent.id,
+        updatedData
+      );
+
+      setEvents((prev) =>
+        prev.map((event) =>
+          event.id === updatedEvent.id ? updatedEvent : event
+        )
+      );
+
+      setEditingEvent(null);
+      setEditForm({});
+    } catch (err) {
+      if (err.status === 401) {
+        setEditError("Your session has expired. Please log in again.");
+      } else if (err.status === 403) {
+        setEditError("You are not authorized to update events.");
+      } else if (err.status === 400) {
+        const errors = err.data || {};
+
+        const messages = Object.entries(errors)
+          .map(([field, value]) => {
+            const message = Array.isArray(value)
+              ? value.join(", ")
+              : value;
+
+            return `${field}: ${message}`;
+          })
+          .join(" | ");
+
+        setEditError(messages || "Invalid event details.");
+      } else {
+        setEditError("Unable to update event. Please try again.");
+      }
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setEditingEvent(null);
+    setEditForm({});
+    setEditError("");
   };
 
   const formatDate = (dateTime) => {
@@ -124,6 +233,125 @@ function EventDashboard({ onLogout, onCreateEvent }) {
           <h2>Upcoming Events</h2>
           <p>Explore events and find something interesting.</p>
         </div>
+
+        {/* Edit Event Form */}
+        {isAdmin && editingEvent && (
+          <section className="edit-event-section">
+            <h2>Edit Event</h2>
+
+            {editError && (
+              <p className="event-error">{editError}</p>
+            )}
+
+            <form onSubmit={handleUpdateEvent}>
+              <div className="edit-event-grid">
+                <div>
+                  <label>Event Code</label>
+                  <input
+                    type="text"
+                    name="event_code"
+                    value={editForm.event_code}
+                    onChange={handleEditChange}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label>Event Name</label>
+                  <input
+                    type="text"
+                    name="name"
+                    value={editForm.name}
+                    onChange={handleEditChange}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label>Venue</label>
+                  <input
+                    type="text"
+                    name="venue"
+                    value={editForm.venue}
+                    onChange={handleEditChange}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label>Category</label>
+                  <select
+                    name="category"
+                    value={editForm.category}
+                    onChange={handleEditChange}
+                    required
+                  >
+                    <option value="concert">Concert</option>
+                    <option value="conference">Conference</option>
+                    <option value="sports">Sports</option>
+                    <option value="theatre">Theatre</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label>Date and Time</label>
+                  <input
+                    type="datetime-local"
+                    name="date_time"
+                    value={editForm.date_time}
+                    onChange={handleEditChange}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label>Ticket Price</label>
+                  <input
+                    type="number"
+                    name="ticket_price"
+                    min="0"
+                    step="0.01"
+                    value={editForm.ticket_price}
+                    onChange={handleEditChange}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label>Total Seats</label>
+                  <input
+                    type="number"
+                    name="total_seats"
+                    min="1"
+                    value={editForm.total_seats}
+                    onChange={handleEditChange}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="edit-event-actions">
+                <button
+                  type="submit"
+                  className="search-button"
+                  disabled={editLoading}
+                >
+                  {editLoading ? "Updating..." : "Save Changes"}
+                </button>
+
+                <button
+                  type="button"
+                  className="reset-button"
+                  onClick={handleCancelEdit}
+                  disabled={editLoading}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
 
         {/* Event Search */}
         <section className="search-section">
@@ -283,10 +511,21 @@ function EventDashboard({ onLogout, onCreateEvent }) {
                     </div>
                   </div>
 
+                  {isAdmin && (
+                    <button
+                      className="edit-event-button"
+                      onClick={() => handleEditClick(event)}
+                    >
+                      Edit Event
+                    </button>
+                  )}
+
                   <button
                     className="book-event-button"
                     disabled={event.available_seats === 0}
-                    onClick={() => alert("Booking functionality coming soon!")}
+                    onClick={() =>
+                      alert("Booking functionality coming soon!")
+                    }
                   >
                     {event.available_seats === 0
                       ? "Sold Out"
