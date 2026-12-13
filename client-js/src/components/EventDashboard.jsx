@@ -7,6 +7,7 @@ import {
   deleteEvent,
   bookEvent,
   addSeats,
+  getMyBookings,
 } from "../services/eventService";
 
 function EventDashboard({
@@ -47,6 +48,12 @@ function EventDashboard({
   const [seatAdditions, setSeatAdditions] = useState({});
   const [addingSeatsEventId, setAddingSeatsEventId] = useState(null);
   const [seatAdditionFeedback, setSeatAdditionFeedback] = useState({});
+
+  // My bookings states
+  const [showMyBookings, setShowMyBookings] = useState(false);
+  const [myBookings, setMyBookings] = useState([]);
+  const [myBookingsLoading, setMyBookingsLoading] = useState(false);
+  const [myBookingsError, setMyBookingsError] = useState("");
 
   // Fetch upcoming events
   const fetchEvents = async () => {
@@ -497,6 +504,33 @@ function EventDashboard({
     }
   };
 
+  // Fetch bookings belonging to the logged-in user
+  const fetchMyBookings = async () => {
+    try {
+      setMyBookingsLoading(true);
+      setMyBookingsError("");
+      const data = await getMyBookings();
+      setMyBookings(data);
+    } catch (err) {
+      if (err.status === 401) {
+        setMyBookingsError("Your session has expired. Please log in again.");
+      } else {
+        setMyBookingsError("Unable to load your bookings. Please try again.");
+      }
+    } finally {
+      setMyBookingsLoading(false);
+    }
+  };
+
+  const handleShowMyBookings = () => {
+    const shouldOpen = !showMyBookings;
+    setShowMyBookings(shouldOpen);
+
+    if (shouldOpen) {
+      fetchMyBookings();
+    }
+  };
+
   // Format event date
   const formatDate = (dateTime) => {
     return new Date(dateTime).toLocaleString("en-IN", {
@@ -514,6 +548,14 @@ function EventDashboard({
         </div>
 
         <div className="dashboard-actions">
+          <button
+            type="button"
+            className="my-bookings-nav-button"
+            onClick={handleShowMyBookings}
+          >
+            {showMyBookings ? "Hide My Bookings" : "My Bookings"}
+          </button>
+
           {onCreateEvent && (
             <button
               className="create-event-nav-button"
@@ -537,6 +579,55 @@ function EventDashboard({
           <h2>Upcoming Events</h2>
           <p>Explore events and find something interesting.</p>
         </div>
+
+        {/* My Bookings */}
+        {showMyBookings && (
+          <section className="my-bookings-section">
+            <h2>My Bookings</h2>
+
+            {myBookingsLoading && (
+              <p className="dashboard-message">Loading your bookings...</p>
+            )}
+
+            {myBookingsError && (
+              <div className="dashboard-error">
+                {myBookingsError}
+                <button type="button" onClick={fetchMyBookings}>
+                  Retry
+                </button>
+              </div>
+            )}
+
+            {!myBookingsLoading && !myBookingsError && myBookings.length === 0 && (
+              <p className="dashboard-message">You haven't booked any events yet.</p>
+            )}
+
+            {!myBookingsLoading && !myBookingsError && myBookings.length > 0 && (
+              <div className="my-bookings-list">
+                {myBookings.map((booking) => (
+                  <article className="my-booking-card" key={booking.id}>
+                    <div className="my-booking-heading">
+                      <h3>{booking.event_name}</h3>
+                      <span className={`booking-status ${booking.status}`}>
+                        {booking.status}
+                      </span>
+                    </div>
+
+                    <p><strong>Venue:</strong> {booking.event_venue}</p>
+                    <p><strong>Category:</strong> {booking.event_category}</p>
+                    <p><strong>Event date:</strong> {formatDate(booking.event_date_time)}</p>
+                    <p><strong>Tickets:</strong> {booking.tickets}</p>
+                    <p>
+                      <strong>Total price:</strong> ₹
+                      {Number(booking.total_price).toLocaleString("en-IN")}
+                    </p>
+                    <p><strong>Booking date:</strong> {formatDate(booking.booking_date)}</p>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Edit Event Form */}
         {isAdmin && editingEvent && (

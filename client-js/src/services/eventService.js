@@ -144,3 +144,14 @@ export const addSeats = async (eventId, seats) => {
 
   return handleResponse(response);
 };
+
+export const getMyBookings = async () => {
+  const response = await fetch(`${API_URL}/bookings/me/`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${getAccessToken()}`,
+    },
+  });
+
+  return handleResponse(response);
+};

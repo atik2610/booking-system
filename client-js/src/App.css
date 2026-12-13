@@ -905,3 +905,58 @@ body {
   color: #d32f2f;
   margin-top: 8px;
 }
+
+.my-bookings-section {
+  margin: 24px 0;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #e5e5e5;
+  border-radius: 10px;
+}
+
+.my-bookings-section h2 {
+  margin-bottom: 16px;
+}
+
+.my-bookings-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.my-booking-card {
+  padding: 16px;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+}
+
+.my-booking-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.my-booking-heading h3 {
+  margin: 0;
+}
+
+.booking-status {
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  text-transform: capitalize;
+  background: #e8f5e9;
+  color: #16803c;
+}
+
+.booking-status.cancelled {
+  background: #ffebee;
+  color: #c62828;
+}
+
+.my-booking-card p {
+  margin: 8px 0;
+  font-size: 14px;
+}
