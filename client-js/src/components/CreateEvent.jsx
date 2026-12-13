@@ -2,8 +2,8 @@
 import { useState } from "react";
 import { createEvent } from "../services/eventService";
 
-function CreateEvent({ onLogout }) {
-  const [formData, setFormData] = useState({
+function CreateEvent({ onLogout, onBack, onCreated }) {
+  const initialFormData = {
     event_code: "",
     name: "",
     venue: "",
@@ -11,8 +11,9 @@ function CreateEvent({ onLogout }) {
     date_time: "",
     ticket_price: "",
     total_seats: "",
-  });
+  };
 
+  const [formData, setFormData] = useState(initialFormData);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -32,45 +33,56 @@ function CreateEvent({ onLogout }) {
     setError("");
     setSuccess("");
 
+    const date = new Date(formData.date_time);
+    const price = Number(formData.ticket_price);
+    const seats = Number(formData.total_seats);
+
+    if (Number.isNaN(date.getTime())) {
+      setError("Please enter a valid event date and time.");
+      return;
+    }
+
+    if (!Number.isFinite(price) || price < 0) {
+      setError("Please enter a valid ticket price.");
+      return;
+    }
+
+    if (!Number.isInteger(seats) || seats < 1) {
+      setError("Total seats must be a positive whole number.");
+      return;
+    }
+
     try {
       setLoading(true);
 
       const eventData = {
         ...formData,
-        date_time: new Date(formData.date_time).toISOString(),
-        ticket_price: Number(formData.ticket_price).toFixed(2),
-        total_seats: Number(formData.total_seats),
+        date_time: date.toISOString(),
+        ticket_price: price.toFixed(2),
+        total_seats: seats,
       };
 
       const createdEvent = await createEvent(eventData);
 
-      setSuccess(
-        `Event "${createdEvent.name}" created successfully!`
-      );
+      setSuccess(`Event "${createdEvent.name}" created successfully!`);
+      setFormData(initialFormData);
 
-      setFormData({
-        event_code: "",
-        name: "",
-        venue: "",
-        category: "concert",
-        date_time: "",
-        ticket_price: "",
-        total_seats: "",
-      });
+      if (onCreated) {
+        onCreated(createdEvent);
+      }
     } catch (err) {
       if (err.status === 401) {
         setError("Your session has expired. Please log in again.");
       } else if (err.status === 403) {
         setError("Access denied. Only admins can create events.");
       } else if (err.data) {
-        const messages = Object.entries(err.data)
-          .map(([field, errors]) => {
-            const message = Array.isArray(errors)
-              ? errors.join(", ")
-              : errors;
+        const messages = Object.entries(err.data).map(([field, errors]) => {
+          const message = Array.isArray(errors)
+            ? errors.join(", ")
+            : errors;
 
-            return `${field}: ${message}`;
-          });
+          return `${field}: ${message}`;
+        });
 
         setError(messages.join(" | "));
       } else {
@@ -99,6 +111,15 @@ function CreateEvent({ onLogout }) {
           </button>
         </div>
 
+        <button
+          type="button"
+          className="reset-button"
+          onClick={onBack}
+          disabled={loading}
+        >
+          Back to Dashboard
+        </button>
+
         <form onSubmit={handleSubmit}>
           <div className="event-form-group">
             <label htmlFor="event_code">Event Code</label>
@@ -113,9 +134,9 @@ function CreateEvent({ onLogout }) {
           </div>
 
           <div className="event-form-group">
-            <label htmlFor="name">Event Name</label>
+            <label htmlFor="event-name">Event Name</label>
             <input
-              id="name"
+              id="event-name"
               name="name"
               value={formData.name}
               onChange={handleChange}

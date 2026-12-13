@@ -336,13 +336,14 @@ function EventDashboard({
 
       const response = await bookEvent(event.id, tickets);
 
-      // Update available seats
+      // Backend returns the booking object directly.
+      // Calculate remaining seats locally.
       setEvents((prev) =>
         prev.map((item) =>
           item.id === event.id
             ? {
                 ...item,
-                available_seats: response.available_seats,
+                available_seats: item.available_seats - tickets,
               }
             : item
         )
@@ -353,14 +354,17 @@ function EventDashboard({
         ...prev,
         [event.id]: "1",
       }));
-
+      // Refresh My Bookings if the section is open
+      if (showMyBookings) {
+        await fetchMyBookings();
+      }
       // Show booking confirmation
       setBookingFeedback((prev) => ({
         ...prev,
         [event.id]: {
           type: "success",
-          message: `Successfully booked ${response.booking.tickets} ticket(s)! Total: ₹${Number(
-            response.booking.total_price
+          message: `Successfully booked ${response.tickets} ticket(s)! Total: ₹${Number(
+            response.total_price
           ).toLocaleString("en-IN")}`,
         },
       }));

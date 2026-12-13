@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { loginUser } from "../services/authService";
 import EventDashboard from "./EventDashboard";
+import Register from "./Register";
+import CreateEvent from "./CreateEvent";
 
 function Login() {
   const [formData, setFormData] = useState({
@@ -12,6 +14,9 @@ function Login() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [screen, setScreen] = useState("login");
+  const [dashboardVersion, setDashboardVersion] = useState(0);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -20,12 +25,17 @@ function Login() {
       ...prev,
       [name]: value,
     }));
+
+    setError("");
   };
 
   const handleLogout = () => {
     localStorage.removeItem("accessToken");
     localStorage.removeItem("refreshToken");
+
     setIsLoggedIn(false);
+    setIsAdmin(false);
+    setScreen("login");
     setError("");
   };
 
@@ -49,15 +59,36 @@ function Login() {
       localStorage.setItem("accessToken", data.access);
       localStorage.setItem("refreshToken", data.refresh);
 
+      // Fetch the logged-in user's details, including admin status.
+      const profileResponse = await fetch("/api/auth/me/", {
+        headers: {
+          Authorization: `Bearer ${data.access}`,
+        },
+      });
+
+      const profile = await profileResponse.json();
+
+      if (!profileResponse.ok) {
+        throw new Error(
+          profile.detail || "Unable to retrieve user information."
+        );
+      }
+
+      setIsAdmin(Boolean(profile.is_staff));
+      setIsLoggedIn(true);
+      setScreen("dashboard");
+
       setFormData({
         username: "",
         password: "",
       });
-
-      setIsLoggedIn(true);
     } catch (err) {
+      localStorage.removeItem("accessToken");
+      localStorage.removeItem("refreshToken");
+
       setError(
         err.detail ||
+        err.message ||
         err.non_field_errors?.[0] ||
         "Invalid username or password."
       );
@@ -67,7 +98,40 @@ function Login() {
   };
 
   if (isLoggedIn) {
-    return <EventDashboard onLogout={handleLogout} />;
+    if (screen === "create-event" && isAdmin) {
+      return (
+        <CreateEvent
+          onLogout={handleLogout}
+          onBack={() => setScreen("dashboard")}
+          onCreated={() => {
+            setDashboardVersion((prev) => prev + 1);
+            setScreen("dashboard");
+          }}
+        />
+      );
+    }
+
+    return (
+      <EventDashboard
+        key={dashboardVersion}
+        onLogout={handleLogout}
+        isAdmin={isAdmin}
+        onCreateEvent={
+          isAdmin ? () => setScreen("create-event") : undefined
+        }
+      />
+    );
+  }
+
+  if (screen === "register") {
+    return (
+      <Register
+        onLoginClick={() => {
+          setScreen("login");
+          setError("");
+        }}
+      />
+    );
   }
 
   return (
@@ -108,9 +172,7 @@ function Login() {
             />
           </div>
 
-          {error && (
-            <div className="login-error">{error}</div>
-          )}
+          {error && <div className="login-error">{error}</div>}
 
           <button
             type="submit"
@@ -122,7 +184,14 @@ function Login() {
         </form>
 
         <p className="login-footer">
-          Don't have an account? Register to get started.
+          Don't have an account?{" "}
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => setScreen("register")}
+          >
+            Register
+          </button>
         </p>
       </div>
     </div>

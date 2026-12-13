@@ -1,55 +1,68 @@
 
 const API_URL = "/api";
 
-export const createEvent = async (eventData) => {
-  const accessToken = localStorage.getItem("accessToken");
+// Get JWT access token
+const getAccessToken = () => {
+  return localStorage.getItem("accessToken");
+};
 
+// Common response handler
+const handleResponse = async (response) => {
+  const contentType = response.headers.get("content-type");
+
+  let data = null;
+
+  if (contentType && contentType.includes("application/json")) {
+    data = await response.json();
+  } else if (response.status !== 204) {
+    const text = await response.text();
+
+    if (!response.ok) {
+      throw {
+        status: response.status,
+        data: { detail: text || "Request failed." },
+      };
+    }
+  }
+
+  if (!response.ok) {
+    throw {
+      status: response.status,
+      data,
+    };
+  }
+
+  return data;
+};
+
+// Create event
+export const createEvent = async (eventData) => {
   const response = await fetch(`${API_URL}/events/`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${accessToken}`,
+      Authorization: `Bearer ${getAccessToken()}`,
     },
     body: JSON.stringify(eventData),
   });
 
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw {
-      status: response.status,
-      data,
-    };
-  }
-
-  return data;
+  return handleResponse(response);
 };
 
+// Get upcoming events
 export const getUpcomingEvents = async () => {
-  const accessToken = localStorage.getItem("accessToken");
-
   const response = await fetch(`${API_URL}/events/`, {
     method: "GET",
     headers: {
-      Authorization: `Bearer ${accessToken}`,
+      Authorization: `Bearer ${getAccessToken()}`,
     },
   });
 
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw {
-      status: response.status,
-      data,
-    };
-  }
-
-  return data;
+  return handleResponse(response);
 };
 
+// Search events
 export const searchEvents = async (filters) => {
-  const accessToken = localStorage.getItem("accessToken");
-
   const params = new URLSearchParams();
 
   Object.entries(filters).forEach(([key, value]) => {
@@ -63,75 +76,55 @@ export const searchEvents = async (filters) => {
     {
       method: "GET",
       headers: {
-        Authorization: `Bearer ${accessToken}`,
+        Authorization: `Bearer ${getAccessToken()}`,
       },
     }
   );
 
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw { status: response.status, data };
-  }
-
-  return data;
+  return handleResponse(response);
 };
 
-
+// Update event
 export const updateEvent = async (eventId, eventData) => {
-  const accessToken = localStorage.getItem("accessToken");
-
   const response = await fetch(`${API_URL}/events/${eventId}/`, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${accessToken}`,
+      Authorization: `Bearer ${getAccessToken()}`,
     },
     body: JSON.stringify(eventData),
-  });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw { status: response.status, data };
-  }
-
-  return data;
-};
-
-
-export const deleteEvent = async (eventId) => {
-  const accessToken = localStorage.getItem("accessToken");
-
-  const response = await fetch(`${API_URL}/events/${eventId}/`, {
-    method: "DELETE",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-  });
-
-  if (!response.ok) {
-    const data = await response.json();
-    throw { status: response.status, data };
-  }
-
-  return true;
-};
-
-
-export const bookEvent = async (eventId, bookingData) => {
-  const response = await fetch(`${API_URL}/events/${eventId}/book/`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-    },
-    body: JSON.stringify(bookingData),
   });
 
   return handleResponse(response);
 };
 
+// Delete event
+export const deleteEvent = async (eventId) => {
+  const response = await fetch(`${API_URL}/events/${eventId}/`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${getAccessToken()}`,
+    },
+  });
+
+  return handleResponse(response);
+};
+
+// Book tickets
+export const bookEvent = async (eventId, tickets) => {
+  const response = await fetch(`${API_URL}/events/${eventId}/book/`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${getAccessToken()}`,
+    },
+    body: JSON.stringify({ tickets }),
+  });
+
+  return handleResponse(response);
+};
+
+// Add seats (Admin only)
 export const addSeats = async (eventId, seats) => {
   const response = await fetch(`${API_URL}/events/${eventId}/add-seats/`, {
     method: "POST",
@@ -145,6 +138,7 @@ export const addSeats = async (eventId, seats) => {
   return handleResponse(response);
 };
 
+// Get logged-in user's bookings
 export const getMyBookings = async () => {
   const response = await fetch(`${API_URL}/bookings/me/`, {
     method: "GET",
@@ -156,6 +150,7 @@ export const getMyBookings = async () => {
   return handleResponse(response);
 };
 
+// Cancel booking
 export const cancelBooking = async (bookingId) => {
   const response = await fetch(
     `${API_URL}/bookings/${bookingId}/cancel/`,
