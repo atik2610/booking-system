@@ -98,3 +98,22 @@ export const updateEvent = async (eventId, eventData) => {
 
   return data;
 };
+
+
+export const deleteEvent = async (eventId) => {
+  const accessToken = localStorage.getItem("accessToken");
+
+  const response = await fetch(`${API_URL}/events/${eventId}/`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  if (!response.ok) {
+    const data = await response.json();
+    throw { status: response.status, data };
+  }
+
+  return true;
+};

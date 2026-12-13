@@ -4,6 +4,7 @@ import {
   getUpcomingEvents,
   searchEvents,
   updateEvent,
+  deleteEvent,
 } from "../services/eventService";
 
 function EventDashboard({
@@ -30,6 +31,10 @@ function EventDashboard({
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState("");
 
+  const [deletingEventId, setDeletingEventId] = useState(null);
+  const [deleteError, setDeleteError] = useState("");
+
+  // Fetch upcoming events
   const fetchEvents = async () => {
     try {
       setLoading(true);
@@ -52,6 +57,7 @@ function EventDashboard({
     fetchEvents();
   }, []);
 
+  // Handle search filter changes
   const handleFilterChange = (e) => {
     const { name, value } = e.target;
 
@@ -61,12 +67,14 @@ function EventDashboard({
     }));
   };
 
+  // Search events
   const handleSearch = async (e) => {
     e.preventDefault();
 
     try {
       setLoading(true);
       setError("");
+      setDeleteError("");
 
       const data = await searchEvents(filters);
       setEvents(data);
@@ -83,6 +91,7 @@ function EventDashboard({
     }
   };
 
+  // Reset search filters
   const handleReset = async () => {
     setFilters({
       name: "",
@@ -97,6 +106,7 @@ function EventDashboard({
     await fetchEvents();
   };
 
+  // Open edit form
   const handleEditClick = (event) => {
     const date = new Date(event.date_time);
 
@@ -125,6 +135,7 @@ function EventDashboard({
     });
   };
 
+  // Handle edit form changes
   const handleEditChange = (e) => {
     const { name, value } = e.target;
 
@@ -134,6 +145,7 @@ function EventDashboard({
     }));
   };
 
+  // Update event
   const handleUpdateEvent = async (e) => {
     e.preventDefault();
 
@@ -188,12 +200,59 @@ function EventDashboard({
     }
   };
 
+  // Cancel editing
   const handleCancelEdit = () => {
     setEditingEvent(null);
     setEditForm({});
     setEditError("");
   };
 
+  // Delete event
+  const handleDeleteEvent = async (event) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${event.name}"?`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setDeletingEventId(event.id);
+      setDeleteError("");
+
+      await deleteEvent(event.id);
+
+      // Remove deleted event from the displayed results
+      setEvents((prev) =>
+        prev.filter((item) => item.id !== event.id)
+      );
+
+      // Close edit form if the deleted event was being edited
+      if (editingEvent?.id === event.id) {
+        handleCancelEdit();
+      }
+    } catch (err) {
+      if (err.status === 401) {
+        setDeleteError("Your session has expired. Please log in again.");
+      } else if (err.status === 403) {
+        setDeleteError("You are not authorized to delete events.");
+      } else if (err.status === 404) {
+        setDeleteError("Event not found. It may already have been deleted.");
+      } else if (err.status === 400) {
+        setDeleteError(
+          err.data?.detail ||
+          "This event cannot be deleted because it has existing bookings."
+        );
+      } else {
+        setDeleteError("Unable to delete event. Please try again.");
+      }
+    } finally {
+      setDeletingEventId(null);
+    }
+  };
+
+  // Format event date
   const formatDate = (dateTime) => {
     return new Date(dateTime).toLocaleString("en-IN", {
       dateStyle: "medium",
@@ -464,6 +523,10 @@ function EventDashboard({
           </div>
         )}
 
+        {deleteError && (
+          <p className="event-error">{deleteError}</p>
+        )}
+
         {!loading && !error && events.length === 0 && (
           <p className="dashboard-message">
             No events found. Try changing your search filters.
@@ -498,6 +561,7 @@ function EventDashboard({
                       <span className="event-price-label">
                         Ticket Price
                       </span>
+
                       <h3 className="event-price">
                         ₹{Number(event.ticket_price).toLocaleString("en-IN")}
                       </h3>
@@ -507,17 +571,30 @@ function EventDashboard({
                       <span className="event-price-label">
                         Available Seats
                       </span>
+
                       <strong>{event.available_seats}</strong>
                     </div>
                   </div>
 
                   {isAdmin && (
-                    <button
-                      className="edit-event-button"
-                      onClick={() => handleEditClick(event)}
-                    >
-                      Edit Event
-                    </button>
+                    <div className="event-admin-actions">
+                      <button
+                        className="edit-event-button"
+                        onClick={() => handleEditClick(event)}
+                      >
+                        Edit Event
+                      </button>
+
+                      <button
+                        className="delete-event-button"
+                        onClick={() => handleDeleteEvent(event)}
+                        disabled={deletingEventId === event.id}
+                      >
+                        {deletingEventId === event.id
+                          ? "Deleting..."
+                          : "Delete Event"}
+                      </button>
+                    </div>
                   )}
 
                   <button

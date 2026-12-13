@@ -791,3 +791,37 @@ body {
     flex-direction: column;
   }
 }
+
+.event-admin-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.event-admin-actions button {
+  flex: 1;
+}
+
+.delete-event-button {
+  background-color: #dc2626;
+  color: white;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.delete-event-button:hover {
+  background-color: #b91c1c;
+}
+
+.delete-event-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.event-error {
+  color: #dc2626;
+  margin: 12px 0;
+}
