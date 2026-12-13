@@ -772,3 +772,82 @@ class EventUpdateAPITest(APITestCase):
             response.status_code,
             status.HTTP_400_BAD_REQUEST
         )
+
+from datetime import timedelta
+from django.utils import timezone
+from django.contrib.auth.models import User
+from rest_framework.test import APITestCase
+from rest_framework import status
+from .models import Event, Booking
+
+
+class EventDeleteAPITest(APITestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="admin",
+            password="adminpass123",
+            is_staff=True
+        )
+
+        self.customer = User.objects.create_user(
+            username="customer",
+            password="customerpass123"
+        )
+
+        self.event = Event.objects.create(
+            event_code="EVT-DELETE-001",
+            name="Test Concert",
+            venue="Ahmedabad",
+            category="concert",
+            date_time=timezone.now() + timedelta(days=10),
+            ticket_price=500,
+            total_seats=500,
+            available_seats=500
+        )
+
+        self.url = f"/api/events/{self.event.id}/"
+
+    def test_admin_can_delete_event(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.delete(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Event.objects.filter(id=self.event.id).exists())
+
+    def test_customer_cannot_delete_event(self):
+        self.client.force_authenticate(user=self.customer)
+
+        response = self.client.delete(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(Event.objects.filter(id=self.event.id).exists())
+
+    def test_unauthenticated_user_cannot_delete_event(self):
+        response = self.client.delete(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertTrue(Event.objects.filter(id=self.event.id).exists())
+
+    def test_delete_nonexistent_event_returns_404(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.delete("/api/events/99999/")
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_admin_cannot_delete_event_with_bookings(self):
+        self.client.force_authenticate(user=self.admin)
+
+        Booking.objects.create(
+            user=self.customer,
+            event=self.event,
+            tickets=2,
+            total_price=1000,
+            status="confirmed"
+        )
+
+        response = self.client.delete(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(Event.objects.filter(id=self.event.id).exists())
