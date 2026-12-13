@@ -208,3 +208,63 @@ class EventDetailView(generics.RetrieveUpdateDestroyAPIView):
             raise ValidationError({
                 "detail": "This event cannot be deleted because it has existing bookings."
             })
+
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from .models import Event, Booking
+from .serializers import BookingCreateSerializer, BookingSerializer
+
+
+class EventBookingView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        # Lock the event row while processing the booking
+        event = get_object_or_404(
+            Event.objects.select_for_update(),
+            pk=pk
+        )
+
+        # Validate ticket quantity
+        request_serializer = BookingCreateSerializer(data=request.data)
+        request_serializer.is_valid(raise_exception=True)
+
+        tickets = request_serializer.validated_data["tickets"]
+
+        # Prevent booking past events
+        if event.date_time <= timezone.now():
+            raise ValidationError(
+                {"detail": "Cannot book tickets for a past event."}
+            )
+
+        # Check seat availability
+        if tickets > event.available_seats:
+            raise ValidationError({
+                "detail": (
+                    f"Only {event.available_seats} seat(s) are available."
+                )
+            })
+
+        # Calculate total price
+        total_price = event.ticket_price * tickets
+
+        # Create booking
+        booking = Booking.objects.create(
+            user=request.user,
+            event=event,
+            tickets=tickets,
+            total_price=total_price,
+            status="confirmed"
+        )
+
+        # Decrease available seats
+        event.available_seats -= tickets
+        event.save(update_fields=["available_seats", "updated_at"])
+
+        response_serializer = BookingSerializer(booking)
+
+        return Response(
+            response_serializer.data,
+            status=status.HTTP_201_CREATED
+        )
