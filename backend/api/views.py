@@ -189,3 +189,12 @@ class EventSearchView(APIView):
 
         serializer = EventListSerializer(events, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+from rest_framework import generics
+from rest_framework.permissions import IsAdminUser
+from .serializers import EventUpdateSerializer
+
+class EventUpdateView(generics.UpdateAPIView):
+    queryset = Event.objects.all()
+    serializer_class = EventUpdateSerializer
+    permission_classes = [IsAdminUser]

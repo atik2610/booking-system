@@ -83,3 +83,68 @@ class EventListSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
+
+
+class EventUpdateSerializer(serializers.ModelSerializer):
+    total_seats = serializers.IntegerField(min_value=1)
+
+    class Meta:
+        model = Event
+        fields = [
+            'id',
+            'event_code',
+            'name',
+            'venue',
+            'category',
+            'date_time',
+            'ticket_price',
+            'total_seats',
+            'available_seats',
+            'created_at',
+            'updated_at'
+        ]
+        read_only_fields = [
+            'id',
+            'available_seats',
+            'created_at',
+            'updated_at'
+        ]
+
+    def validate_ticket_price(self, value):
+        if value < 0:
+            raise serializers.ValidationError(
+                "Ticket price cannot be negative."
+            )
+        return value
+
+    def validate(self, attrs):
+        instance = self.instance
+
+        if instance and 'total_seats' in attrs:
+            already_booked = (
+                instance.total_seats - instance.available_seats
+            )
+
+            if attrs['total_seats'] < already_booked:
+                raise serializers.ValidationError({
+                    'total_seats': (
+                        'Total seats cannot be less than '
+                        'the number of already booked seats.'
+                    )
+                })
+
+        return attrs
+
+    def update(self, instance, validated_data):
+        new_total_seats = validated_data.get(
+            'total_seats',
+            instance.total_seats
+        )
+
+        already_booked = (
+            instance.total_seats - instance.available_seats
+        )
+
+        instance.available_seats = new_total_seats - already_booked
+
+        return super().update(instance, validated_data)
