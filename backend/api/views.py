@@ -339,3 +339,63 @@ class MyBookingsView(generics.ListAPIView):
             .select_related("event")
             .order_by("-booking_date")
         )
+
+class CancelBookingView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        with transaction.atomic():
+            booking = get_object_or_404(
+                Booking.objects.select_for_update(),
+                pk=pk
+            )
+
+            # Only the user who created the booking can cancel it.
+            if booking.user_id != request.user.id:
+                return Response(
+                    {"detail": "You are not allowed to cancel this booking."},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+
+            # Prevent cancelling the same booking twice.
+            if booking.status == "cancelled":
+                return Response(
+                    {"detail": "This booking has already been cancelled."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            event = Event.objects.select_for_update().get(
+                pk=booking.event_id
+            )
+
+            # Cancellation is allowed only before the event starts.
+            if event.date_time <= timezone.now():
+                return Response(
+                    {"detail": "This booking cannot be cancelled because the event has already started."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Cancel the booking.
+            booking.status = "cancelled"
+            booking.save(update_fields=["status"])
+
+            # Restore the booked seats.
+            event.available_seats += booking.tickets
+            event.save(
+                update_fields=["available_seats", "updated_at"]
+            )
+
+        return Response(
+            {
+                "message": "Booking cancelled successfully.",
+                "booking": {
+                    "id": booking.id,
+                    "event_id": event.id,
+                    "event_name": event.name,
+                    "tickets": booking.tickets,
+                    "status": booking.status,
+                },
+                "available_seats": event.available_seats,
+            },
+            status=status.HTTP_200_OK
+        )
